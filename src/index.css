@@ -1,0 +1,299 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(148, 163, 184, 0.35);
+    border-radius: 9999px;
+  }
+}
+
+/* Exact 16:9 map containment so building pins align at every screen ratio */
+.map-stage-container {
+  container-type: size;
+}
+
+.map-16-9-fit {
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  aspect-ratio: 16 / 9;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes hotspotPulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.25;
+  }
+}
+
+@keyframes actorBreathe {
+  0%, 100% {
+    transform: translateY(0px) scaleY(1);
+  }
+  50% {
+    transform: translateY(-2px) scaleY(1.018);
+  }
+}
+
+@keyframes actorWalk {
+  0%, 100% {
+    transform: translateX(-8px) translateY(0px) rotate(-1deg);
+  }
+  25% {
+    transform: translateX(0px) translateY(-4px) rotate(0.5deg);
+  }
+  50% {
+    transform: translateX(8px) translateY(0px) rotate(1deg);
+  }
+  75% {
+    transform: translateX(0px) translateY(-4px) rotate(-0.5deg);
+  }
+}
+
+@keyframes actorWork {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  40% {
+    transform: translateY(-3px) rotate(-1.5deg);
+  }
+  70% {
+    transform: translateY(-1px) rotate(1.5deg);
+  }
+}
+
+@keyframes actorExercise {
+  0%, 100% {
+    transform: translateY(0px) scale(1);
+  }
+  50% {
+    transform: translateY(-7px) scale(1.03);
+  }
+}
+
+@keyframes actorDrink {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(2.5deg);
+  }
+}
+
+@keyframes cameraPanLeft {
+  0% {
+    transform: scale(1.08) translateX(2%);
+  }
+  100% {
+    transform: scale(1.12) translateX(-2%);
+  }
+}
+
+@keyframes cameraPanRight {
+  0% {
+    transform: scale(1.08) translateX(-2%);
+  }
+  100% {
+    transform: scale(1.12) translateX(2%);
+  }
+}
+
+@keyframes cameraZoomIn {
+  0% {
+    transform: scale(1.02);
+  }
+  100% {
+    transform: scale(1.1);
+  }
+}
+
+.animate-hotspot-ring {
+  animation: hotspotPulse 2.4s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.anim-actor-standing,
+.anim-actor-sitting,
+.anim-actor-sleeping {
+  animation: actorBreathe 3.2s ease-in-out infinite;
+}
+
+.anim-actor-walking {
+  animation: actorWalk 4.4s ease-in-out infinite;
+}
+
+.anim-actor-working,
+.anim-actor-cooking {
+  animation: actorWork 2.4s ease-in-out infinite;
+}
+
+.anim-actor-exercising {
+  animation: actorExercise 1.4s ease-in-out infinite;
+}
+
+.anim-actor-drinking,
+.anim-actor-eating {
+  animation: actorDrink 3s ease-in-out infinite;
+}
+
+.anim-cam-pan-left {
+  animation: cameraPanLeft 12s ease-out forwards;
+}
+
+.anim-cam-pan-right {
+  animation: cameraPanRight 12s ease-out forwards;
+}
+
+.anim-cam-zoom-in,
+.anim-cam-establishing {
+  animation: cameraZoomIn 12s ease-out forwards;
+}
+
+@keyframes guidePanelIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.anim-guide-in {
+  animation: guidePanelIn 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes weatherSunPulse {
+  0%, 100% {
+    opacity: 0.7;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.06) translate3d(-1%, 1%, 0);
+  }
+}
+
+@keyframes weatherCloudDrift {
+  0% {
+    transform: translateX(-6%);
+  }
+  50% {
+    transform: translateX(6%);
+  }
+  100% {
+    transform: translateX(-6%);
+  }
+}
+
+@keyframes weatherRainFall {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: -32px 160px;
+  }
+}
+
+.anim-weather-sun {
+  animation: weatherSunPulse 7s ease-in-out infinite;
+}
+
+.anim-weather-cloud {
+  animation: weatherCloudDrift 22s ease-in-out infinite;
+}
+
+.anim-weather-cloud-slow {
+  animation: weatherCloudDrift 32s ease-in-out infinite reverse;
+}
+
+.weather-rain-layer {
+  background-image: repeating-linear-gradient(
+    102deg,
+    transparent 0px,
+    transparent 24px,
+    rgba(186, 230, 253, 0.36) 24px,
+    rgba(186, 230, 253, 0.36) 25.5px
+  );
+  background-size: 96px 160px;
+  animation: weatherRainFall 0.65s linear infinite;
+}
+
+.weather-rain-layer-far {
+  background-image: repeating-linear-gradient(
+    104deg,
+    transparent 0px,
+    transparent 16px,
+    rgba(148, 163, 184, 0.24) 16px,
+    rgba(148, 163, 184, 0.24) 17px
+  );
+  background-size: 72px 160px;
+  animation: weatherRainFall 1.05s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-hotspot-ring,
+  .anim-actor-standing,
+  .anim-actor-sitting,
+  .anim-actor-sleeping,
+  .anim-actor-walking,
+  .anim-actor-working,
+  .anim-actor-cooking,
+  .anim-actor-exercising,
+  .anim-actor-drinking,
+  .anim-actor-eating,
+  .anim-cam-pan-left,
+  .anim-cam-pan-right,
+  .anim-cam-zoom-in,
+  .anim-cam-establishing,
+  .anim-guide-in,
+  .anim-weather-sun,
+  .anim-weather-cloud,
+  .anim-weather-cloud-slow,
+  .weather-rain-layer,
+  .weather-rain-layer-far {
+    animation: none;
+  }
+}
