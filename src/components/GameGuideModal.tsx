@@ -24,7 +24,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { LOCATION_IMAGES, NPC_PORTRAITS } from '../game/assets';
+import { LOCATION_IMAGES } from '../game/assets';
 import {
   calculateDailyPassiveIncome,
   calculateNetWorth,
@@ -484,7 +484,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
                 Every character maintains independent schedules, remembers past conversations, and responds to your reputation.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            <div className="divide-y divide-[#D8CDBE] dark:divide-[#2D4468]">
               {NPC_LIST.map((npc) => {
                 const rel = state.relationships[npc.id];
                 const routine = resolveNpcRoutine(npc.id, state);
@@ -494,17 +494,9 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
                 return (
                   <div
                     key={npc.id}
-                    className="p-4 rounded-xl bg-[#F3EFE6] dark:bg-[#132238] border border-[#E2D8C8] dark:border-[#243856] flex gap-3.5"
+                    className="py-3.5"
                   >
-                    <div className="w-16 h-20 rounded-lg overflow-hidden border border-[#D8CDBE] dark:border-[#2D4468] shrink-0 bg-[#E6DDD0] dark:bg-[#0C1524]">
-                      <SafeImage
-                        src={NPC_PORTRAITS[npc.id]}
-                        alt={npc.name}
-                        className="w-full h-full object-cover object-top"
-                        fallbackLabel={npc.shortName}
-                      />
-                    </div>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0">
                       <h4 className="font-display font-bold text-sm text-[#10213A] dark:text-[#F6F0E6] truncate">
                         {npc.name}
                       </h4>
@@ -818,7 +810,8 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Game Guide and Content Encyclopedia"
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-2.5 sm:p-6"
+        style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))', paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.5rem, env(safe-area-inset-left))', paddingRight: 'max(0.5rem, env(safe-area-inset-right))' }}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-2.5 sm:p-6 overscroll-contain"
       >
         <div className="w-full max-w-5xl max-h-[92dvh] rounded-2xl shadow-2xl border border-[#DFD5C5] dark:border-[#243856] bg-[#FAF7F2] dark:bg-[#0B1524] text-[#10213A] dark:text-[#F6F0E6] flex flex-col overflow-hidden transition-colors duration-200">
           {/* Editorial Top Header */}

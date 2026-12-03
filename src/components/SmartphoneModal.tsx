@@ -18,7 +18,6 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { NPC_PORTRAITS } from '../game/assets';
 import {
   calculateDailyPassiveIncome,
   calculateNetWorth,
@@ -117,9 +116,10 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="Baycrest Smartphone"
+      style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))', paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.5rem, env(safe-area-inset-left))', paddingRight: 'max(0.5rem, env(safe-area-inset-right))' }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-2.5 sm:p-6"
     >
-      <div className="w-full max-w-3xl max-h-[90dvh] bg-slate-950 border border-slate-700 rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[92dvh] bg-slate-950 border border-slate-700 rounded-3xl shadow-2xl flex flex-col overflow-hidden min-w-0">
         {/* Smartphone Top Header */}
         <div className="px-4 sm:px-6 py-3.5 border-b border-slate-800 flex items-center justify-between gap-4 bg-slate-900/60">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -499,16 +499,8 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
                 return (
                   <div
                     key={npc.id}
-                    className="p-4 rounded-xl bg-slate-900 border border-slate-800 flex flex-col sm:flex-row gap-4"
+                    className="py-4 border-b border-slate-800"
                   >
-                    <div className="w-16 h-20 rounded-xl overflow-hidden border border-slate-700 shrink-0 bg-slate-800">
-                      <SafeImage
-                        src={NPC_PORTRAITS[npc.id]}
-                        alt={npc.name}
-                        className="w-full h-full object-cover object-top"
-                        fallbackLabel={npc.name}
-                      />
-                    </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>

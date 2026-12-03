@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
+  Award,
   BookOpen,
   Compass,
   FolderOpen,
@@ -18,6 +19,7 @@ interface TitleScreenProps {
   onContinueMostRecent: () => void;
   onNewGame: () => void;
   onOpenGuide: () => void;
+  onOpenCredits: () => void;
   onLoadSlot: (slotId: SaveSlotId) => void;
   onDeleteSlot: (slotId: SaveSlotId) => void;
 }
@@ -43,6 +45,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onContinueMostRecent,
   onNewGame,
   onOpenGuide,
+  onOpenCredits,
   onLoadSlot,
   onDeleteSlot,
 }) => {
@@ -73,7 +76,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   }, [hasSavedGame, isGuideOpen, loadMenuOpen, onContinueMostRecent, onNewGame]);
 
   return (
-    <main className="relative h-dvh w-screen overflow-hidden bg-slate-950 flex flex-col justify-between select-none">
+    <main style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }} className="baycrest-app baycrest-title-screen relative h-dvh w-full max-w-full overflow-hidden bg-[#081f2d] flex flex-col justify-between select-none">
       {/* Illustrated Key-Art Backdrop */}
       <div className="absolute inset-0">
         <SafeImage
@@ -82,13 +85,13 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           className="w-full h-full object-cover scale-105"
           fallbackLabel="Baycrest Harbor"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/92 via-slate-950/68 to-slate-950/25" />
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/92 via-transparent to-slate-950/40" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#081f2d]/95 via-[#0b3440]/72 to-[#0f5060]/25" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#081f2d]/95 via-transparent to-[#0c3b49]/45" />
       </div>
 
       {/* Top Margin Spacer */}
-      <div className="relative z-10 px-6 pt-6 sm:px-12 sm:pt-10 flex items-center justify-between">
-        <div className="text-xs font-medium tracking-widest uppercase text-amber-300/90">
+      <div data-title-kicker="true" className="relative z-10 px-6 pt-6 sm:px-12 sm:pt-10 flex items-center justify-between">
+        <div className="text-xs font-medium tracking-widest uppercase text-[#b9f3e4]/90">
           Self-Made City Simulation · Visual Novel
         </div>
       </div>
@@ -157,16 +160,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </svg>
         </div>
 
-        <p className="text-slate-200 text-base sm:text-lg leading-relaxed max-w-lg mb-8">
+        <p className="text-[#e7f5f2] text-base sm:text-lg leading-relaxed max-w-lg mb-8">
           Start with $45 and an empty skyline. Explore ten coastal districts by point-and-click, build genuine ties with locals living dynamic daily routines, and grow your own Baycrest ventures.
         </p>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-2 items-stretch gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <button
             type="button"
             data-start="true"
             onClick={hasSavedGame ? onContinueMostRecent : onNewGame}
-            className="min-h-[48px] px-7 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 active:scale-[0.98] text-slate-950 font-display font-bold text-base shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300 whitespace-nowrap shrink-0"
+            className="col-span-2 min-h-[48px] w-full justify-center px-3 py-3 rounded-xl bg-[#f4a261] hover:bg-[#f7b884] active:scale-[0.98] text-[#081f2d] font-display font-bold text-sm sm:text-base shadow-lg shadow-[#f4a261]/25 transition-all flex items-center gap-2.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9f3e4] whitespace-normal sm:w-auto sm:col-span-1 sm:justify-start sm:whitespace-nowrap sm:shrink-0"
           >
             <Compass className="w-5 h-5" />
             <span>
@@ -181,7 +184,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <button
                 type="button"
                 onClick={onNewGame}
-                className="min-h-[48px] px-5 py-3 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-slate-100 font-medium text-sm transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 whitespace-nowrap shrink-0"
+                className="min-h-[48px] w-full justify-center px-3 py-2 rounded-xl bg-[#0b2d3a]/90 hover:bg-[#124757] border border-[#4b7f86] text-[#f1faf7] font-medium text-xs sm:text-sm transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9f3e4] whitespace-normal sm:w-auto sm:px-5 sm:py-3 sm:whitespace-nowrap sm:shrink-0"
               >
                 <RotateCcw className="w-4 h-4" />
                 <span>New Story</span>
@@ -190,7 +193,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setLoadMenuOpen(true)}
-                className="min-h-[48px] px-5 py-3 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-slate-100 font-medium text-sm transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 whitespace-nowrap shrink-0"
+                className="min-h-[48px] w-full justify-center px-3 py-2 rounded-xl bg-[#0b2d3a]/90 hover:bg-[#124757] border border-[#4b7f86] text-[#f1faf7] font-medium text-xs sm:text-sm transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9f3e4] whitespace-normal sm:w-auto sm:px-5 sm:py-3 sm:whitespace-nowrap sm:shrink-0"
               >
                 <FolderOpen className="w-4 h-4 text-amber-300" />
                 <span>Load Save ({existingSaves.length})</span>
@@ -201,17 +204,25 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <button
             type="button"
             onClick={onOpenGuide}
-            className="min-h-[48px] px-5 py-3 rounded-xl bg-slate-900/85 hover:bg-slate-800 border border-slate-700 text-slate-100 font-medium text-sm transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-400 whitespace-nowrap shrink-0"
+            className="min-h-[48px] w-full justify-center px-3 py-2 rounded-xl bg-[#0b2d3a]/90 hover:bg-[#124757] border border-[#4b7f86] text-[#f1faf7] font-medium text-xs sm:text-sm transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9f3e4] whitespace-normal sm:w-auto sm:px-5 sm:py-3 sm:whitespace-nowrap sm:shrink-0"
           >
             <BookOpen className="w-4 h-4 text-amber-300" />
             <span>Game Guide</span>
+          </button>
+          <button
+            type="button"
+            onClick={onOpenCredits}
+            className="min-h-[48px] w-full justify-center px-3 py-2 rounded-xl bg-[#0b2d3a]/90 hover:bg-[#124757] border border-[#4b7f86] text-[#f1faf7] font-medium text-xs sm:text-sm transition-colors flex items-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#b9f3e4] whitespace-normal sm:w-auto sm:px-5 sm:py-3 sm:whitespace-nowrap sm:shrink-0"
+          >
+            <Award className="w-4 h-4 text-[#8edbd0]" />
+            <span>Credits</span>
           </button>
         </div>
       </section>
 
       {/* Clean Single-Line Control Hint */}
       <footer className="relative z-10 px-6 pb-6 sm:px-12 sm:pb-8">
-        <p className="text-xs sm:text-sm text-slate-300/90 tracking-wide">
+        <p className="text-xs sm:text-sm text-[#c8e5df]/90 tracking-wide">
           Tap districts to travel · Tap characters &amp; objects to interact · Press Enter to begin
         </p>
       </footer>
@@ -222,6 +233,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="Load Saved Game"
+          style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))', paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 sm:p-6"
         >
           <div className="w-full max-w-2xl max-h-[88dvh] bg-slate-950 border border-slate-700 rounded-2xl shadow-2xl flex flex-col overflow-hidden">

@@ -25,7 +25,7 @@ import {
   travelToLocation,
   WEATHER_CYCLE,
 } from './engine';
-import { LOCATION_LIST, WEATHER_META } from './worldData';
+import { LOCATION_LIST, NPC_LIST, WEATHER_META } from './worldData';
 import {
   deleteSaveSlot,
   hasExistingSave,
@@ -98,7 +98,7 @@ test('NPC routines vary across days, weather, and times of day', () => {
   // Operating hours: Bank is open Morning/Afternoon and closed at Night
   assert.equal(isLocationOpen('bank', 'morning'), true);
   assert.equal(isLocationOpen('bank', 'night'), false);
-  assert.equal(isLocationOpen('rooftop', 'night'), true);
+  assert.equal(isLocationOpen('rooftop', 'night'), false);
   assert.equal(isLocationOpen('rooftop', 'morning'), false);
 
   // Advancing periods stops at Night and never rotates to Morning until sleeping
@@ -119,6 +119,18 @@ test('NPC routines vary across days, weather, and times of day', () => {
   assert.equal(state.day, 2);
   assert.equal(state.timeOfDay, 'morning');
   assert.equal(getWeekdayForDay(2), 'Tue');
+});
+
+test('NPCs return home and leave public locations at night', () => {
+  const state = createInitialGameState();
+  const nightState = { ...state, timeOfDay: 'night' as const };
+
+  for (const npc of NPC_LIST) {
+    const routine = resolveNpcRoutine(npc.id, nightState);
+    assert.equal(routine.location, null);
+    assert.equal(routine.isAway, true);
+    assert.equal(routine.activity, 'At home for the night');
+  }
 });
 
 test('prologue origin applies starting boosts and NPC memory', () => {

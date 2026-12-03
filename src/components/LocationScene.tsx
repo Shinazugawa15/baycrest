@@ -38,8 +38,11 @@ import { WeatherOverlay } from './WeatherOverlay';
 
 interface LocationSceneProps {
   state: GameState;
+  activeSpeakerNpcId?: NpcId;
   onTalkToNpc: (npcId: NpcId) => void;
   onInteractObject: (hotspot: SceneObjectHotspot) => void;
+  backgroundReloadKey: number;
+  backgroundRetrySeed: number;
 }
 
 function getHotspotIcon(icon: SceneObjectHotspot['icon']) {
@@ -88,11 +91,17 @@ function getSceneWeatherIcon(weather: WeatherType) {
 
 export const LocationScene: React.FC<LocationSceneProps> = ({
   state,
+  activeSpeakerNpcId,
   onTalkToNpc,
   onInteractObject,
+  backgroundReloadKey,
+  backgroundRetrySeed,
 }) => {
   const location = LOCATIONS[state.currentLocation];
   const npcsHere = getNpcsAtLocation(state.currentLocation, state);
+  const visibleNpcIds = activeSpeakerNpcId && !npcsHere.includes(activeSpeakerNpcId)
+    ? [...npcsHere, activeSpeakerNpcId]
+    : npcsHere;
   const hotspots = getVisibleHotspots(state.currentLocation, state);
   const timeInfo = TIME_META[state.timeOfDay];
   const weather = normalizeWeather(state.weather);
@@ -108,11 +117,12 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
 
   return (
     <section
+      data-location-scene="true"
       className="relative flex-1 min-h-0 min-w-0 w-full grid grid-rows-[auto_auto_auto_minmax(0,1fr)] max-lg:landscape:grid-rows-[auto_auto_minmax(0,1fr)_auto] lg:grid-rows-[minmax(0,1fr)_auto] overflow-hidden bg-slate-950"
       aria-label={`${location.name} Scene`}
     >
       {/* Mobile & Tablet Compact Stats Strip (< lg) */}
-      <div className="lg:hidden grid grid-cols-[auto_auto_auto_auto] items-center justify-between gap-2 px-3 py-1.5 bg-slate-900 border-b border-slate-800 text-[11px] font-mono-tabular">
+      <div className="lg:hidden grid grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center justify-between gap-1.5 px-2.5 py-1.5 bg-slate-900 border-b border-slate-800 text-[11px] font-mono-tabular">
         <span className="text-slate-200 font-semibold truncate">
           {weekday} · {weatherInfo.label}
         </span>
@@ -161,6 +171,9 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
           <div key={state.currentLocation} className="w-full h-full anim-cam-establishing">
             <SafeImage
               src={bgSrc}
+              isBackground
+              reloadKey={backgroundReloadKey}
+              retrySeed={backgroundRetrySeed}
               alt={`${location.name} 2D scene`}
               className={`w-full h-full object-cover select-none transition-all duration-500 ${weatherInfo.sceneFilterClass}`}
               fallbackLabel={location.name}
@@ -229,10 +242,10 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
                 onClick={() => onInteractObject(spot)}
                 aria-label={`${spot.label}: ${spot.sublabel}`}
                 style={{
-                  left: `${spot.xPercent}%`,
-                  top: `${spot.yPercent}%`,
+                  left: `clamp(8%, ${spot.xPercent}%, 92%)`,
+                  top: `clamp(12%, ${spot.yPercent}%, 86%)`,
                 }}
-                className="group absolute -translate-x-1/2 -translate-y-1/2 z-10 min-h-[44px] min-w-[44px] flex flex-col items-center cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+                className="group absolute -translate-x-1/2 -translate-y-1/2 z-10 min-h-[48px] min-w-[48px] flex flex-col items-center cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
               >
                 <div className="relative flex items-center justify-center">
                   {isImportant && (
@@ -251,7 +264,7 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
                     <Icon className="w-4 h-4 lg:w-5 lg:h-5" />
                   </span>
                 </div>
-                <span className="mt-0.5 lg:mt-1 px-2 py-0.5 rounded-md lg:rounded-lg bg-slate-950/90 border border-slate-700/80 text-[10px] lg:text-[11px] font-semibold text-white whitespace-nowrap shadow">
+                <span data-mobile-hide-label="true" className="mt-0.5 lg:mt-1 px-2 py-0.5 rounded-md lg:rounded-lg bg-slate-950/90 border border-slate-700/80 text-[10px] lg:text-[11px] font-semibold text-white whitespace-nowrap shadow">
                   {spot.label}
                 </span>
               </button>
@@ -259,7 +272,7 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
           })}
 
           {/* Animated NPCs Currently Present in Scene */}
-          {npcsHere.map((npcId, index) => {
+          {visibleNpcIds.map((npcId, index) => {
             const npc = NPCS[npcId];
             const routine = resolveNpcRoutine(npcId, state);
             const fallbackSlot = {
@@ -282,6 +295,8 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
                 npc={npc}
                 routine={routine}
                 hasQuestHook={hasHook}
+                isSpeaking={activeSpeakerNpcId === npcId}
+                isDialogueOpen={Boolean(activeSpeakerNpcId)}
                 xPercent={pos.xPercent}
                 yPercent={pos.yPercent}
                 onTalk={() => onTalkToNpc(npcId)}
@@ -291,82 +306,40 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
         </div>
       </div>
 
-      {/* Portrait Mobile/Tablet Adaptive Scene Actions & Details Grid (< lg, portrait) */}
-      <div className="max-lg:landscape:hidden lg:hidden min-h-0 overflow-y-auto bg-slate-950 border-t border-slate-800 px-3 py-3 pb-6 grid auto-rows-min gap-3 content-start">
-        {npcsHere.length > 0 && (
-          <div className="grid gap-1.5">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              People Here ({npcsHere.length})
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {npcsHere.map((npcId) => {
-                const npc = NPCS[npcId];
-                const routine = resolveNpcRoutine(npcId, state);
-                return (
-                  <button
-                    key={`card-npc-${npcId}`}
-                    type="button"
-                    onClick={() => onTalkToNpc(npcId)}
-                    className="min-h-[54px] px-3 py-2 rounded-xl bg-amber-400/12 hover:bg-amber-400/20 border border-amber-400/40 text-left grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 cursor-pointer transition-colors"
-                  >
-                    <span className="w-8 h-8 rounded-lg bg-amber-400 text-slate-950 grid place-items-center shrink-0">
-                      <MessageCircle className="w-4 h-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-display font-bold text-white truncate">
-                        Talk to {npc.shortName}
-                      </div>
-                      <div className="text-[11px] text-amber-200/90 truncate">
-                        {routine.activity}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="grid gap-1.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Scene Activities &amp; Spots
-          </div>
-          {hotspots.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {hotspots.map((spot) => {
-                const Icon = getHotspotIcon(spot.icon);
-                return (
-                  <button
-                    key={`card-spot-${spot.id}`}
-                    type="button"
-                    onClick={() => onInteractObject(spot)}
-                    className="min-h-[54px] px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-left grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2.5 cursor-pointer transition-colors"
-                  >
-                    <span className="w-8 h-8 rounded-lg bg-slate-800 text-amber-300 grid place-items-center shrink-0">
-                      <Icon className="w-4 h-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold text-white truncate">
-                        {spot.label}
-                      </div>
-                      <div className="text-[11px] text-slate-400 truncate">
-                        {spot.sublabel}
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          ) : (
-            <p className="text-xs text-slate-400 py-1">
-              Quiet right now. Check back at a different time of day.
-            </p>
+      {/* Portrait Mobile/Tablet Horizontal Action Dock */}
+      <div className="city-scene-mobile-actions max-lg:landscape:hidden lg:hidden min-h-0 overflow-hidden bg-slate-950 border-t border-slate-800 px-3 pt-2 grid auto-rows-min gap-1 content-start">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <span className="text-xs font-semibold text-slate-200">Nearby</span>
+          <span className="text-[11px] text-slate-500">Tap to interact</span>
+        </div>
+        <div role="toolbar" aria-label="Nearby scene actions" className="grid min-w-0 grid-cols-2 gap-1.5 overflow-hidden">
+          {npcsHere.map((npcId) => {
+            const npc = NPCS[npcId];
+            const routine = resolveNpcRoutine(npcId, state);
+            return (
+              <button key={`dock-npc-${npcId}`} type="button" onClick={() => onTalkToNpc(npcId)} className="min-h-[56px] min-w-[156px] w-[min(72vw,18rem)] shrink-0 rounded-xl border border-amber-400/40 bg-amber-400/10 px-3 text-left transition-colors hover:bg-amber-400/20 focus-visible:outline-2 focus-visible:outline-amber-300">
+                <span className="block truncate text-sm font-semibold text-white">Talk to {npc.shortName}</span>
+                <span className="block truncate text-xs text-amber-200/90">{routine.activity}</span>
+              </button>
+            );
+          })}
+          {hotspots.map((spot) => {
+            const Icon = getHotspotIcon(spot.icon);
+            return (
+              <button key={`dock-spot-${spot.id}`} type="button" onClick={() => onInteractObject(spot)} className="min-h-[56px] min-w-[156px] w-[min(72vw,18rem)] shrink-0 rounded-xl border border-slate-700 bg-slate-900 px-3 text-left transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-amber-300">
+                <span className="flex items-center gap-2 truncate text-sm font-semibold text-white"><Icon className="h-4 w-4 shrink-0 text-amber-300" />{spot.label}</span>
+                <span className="block truncate pl-6 text-xs text-slate-400">{spot.sublabel}</span>
+              </button>
+            );
+          })}
+          {npcsHere.length === 0 && hotspots.length === 0 && (
+            <p className="py-2 text-sm text-slate-400">Quiet right now. Check back later.</p>
           )}
         </div>
       </div>
 
       {/* Landscape & Desktop Scene Actions Dock (Single compact bar / wrapping grid on desktop) */}
-      <div className="hidden max-lg:landscape:flex lg:flex bg-slate-950 border-t border-slate-800 px-3 py-1.5 lg:py-2.5 sm:px-5 items-center lg:flex-wrap gap-2 overflow-x-auto lg:overflow-x-visible">
+      <div role="toolbar" aria-label="Scene actions" style={{ paddingBottom: 'max(0.375rem, env(safe-area-inset-bottom))' }} className="hidden max-lg:landscape:flex lg:flex bg-slate-950 border-t border-slate-800 px-3 py-1.5 lg:py-2.5 sm:px-5 items-center lg:flex-wrap gap-2 overflow-x-auto lg:overflow-x-visible">
         {npcsHere.map((npcId) => {
           const npc = NPCS[npcId];
           return (
@@ -374,7 +347,7 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
               key={`dock-npc-${npcId}`}
               type="button"
               onClick={() => onTalkToNpc(npcId)}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs sm:text-sm flex items-center gap-2 shrink-0 cursor-pointer transition-colors"
+              className="min-h-[48px] px-3.5 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-semibold text-xs sm:text-sm flex items-center gap-2 shrink-0 cursor-pointer transition-colors"
             >
               <MessageCircle className="w-4 h-4" />
               <span className="whitespace-nowrap">Talk to {npc.shortName}</span>
@@ -389,7 +362,7 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
               key={`dock-spot-${spot.id}`}
               type="button"
               onClick={() => onInteractObject(spot)}
-              className="min-h-[44px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-medium text-xs sm:text-sm flex items-center gap-2 shrink-0 cursor-pointer transition-colors"
+              className="min-h-[48px] px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-100 font-medium text-xs sm:text-sm flex items-center gap-2 shrink-0 cursor-pointer transition-colors"
             >
               <Icon className="w-4 h-4 text-amber-300" />
               <span className="whitespace-nowrap">{spot.label}</span>

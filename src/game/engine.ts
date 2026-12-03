@@ -288,6 +288,20 @@ function deterministicHash(seedText: string): number {
  */
 export function resolveNpcRoutine(npcId: NpcId, state: GameState): NpcRoutineResult {
   const npc = NPCS[npcId];
+
+  // Night is a true end-of-day state: NPCs return home and are no longer
+  // present in public locations until the next morning.
+  if (state.timeOfDay === 'night') {
+    return {
+      location: null,
+      activity: 'At home for the night',
+      pose: 'sleeping',
+      mood: 'neutral',
+      isAway: true,
+      variationNote: 'Home for the night',
+    };
+  }
+
   const rawOptions = npc.routines[state.timeOfDay] ?? [];
   const weekend = isWeekendDay(state.day);
   const weather = normalizeWeather(state.weather);

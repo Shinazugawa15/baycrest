@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image as ImageIcon } from 'lucide-react';
+import { getImageRequestUrl } from '../game/imageCache';
 
 interface SafeImageProps {
   src: string;
@@ -7,21 +8,66 @@ interface SafeImageProps {
   className?: string;
   fallbackLabel?: string;
   fallbackColor?: string;
+  reloadKey?: number;
+  retrySeed?: number;
+  isBackground?: boolean;
 }
+
+const RETRY_DELAYS_MS = [350, 900, 1800];
 
 export const SafeImage: React.FC<SafeImageProps> = ({
   src,
   alt,
   className = '',
   fallbackLabel,
-  fallbackColor = '#1e293b',
+  fallbackColor = '#081f2d',
+  reloadKey = 0,
+  retrySeed = 0,
+  isBackground = false,
 }) => {
+  const [attempt, setAttempt] = useState(0);
   const [failed, setFailed] = useState(false);
+  const retryTimer = useRef<number | null>(null);
+  const imageSrc = getImageRequestUrl(src, reloadKey, Math.max(attempt, retrySeed));
+  const currentRequest = useRef(imageSrc);
+  currentRequest.current = imageSrc;
+
+  useEffect(() => {
+    setAttempt(retrySeed);
+    setFailed(false);
+    if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
+    return () => {
+      if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
+    };
+  }, [src, reloadKey, retrySeed]);
+
+  const handleImageError = (request: string) => {
+    // Ignore late load/error events from an image that has already been replaced.
+    if (request !== currentRequest.current) return;
+
+    if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
+
+    if (attempt < RETRY_DELAYS_MS.length) {
+      retryTimer.current = window.setTimeout(
+        () => setAttempt((current) => current + 1),
+        RETRY_DELAYS_MS[attempt]
+      );
+      return;
+    }
+
+    setFailed(true);
+    // Keep recovering from temporary WebView/file-read failures.
+    retryTimer.current = window.setTimeout(() => {
+      setFailed(false);
+      setAttempt((current) => current + 1);
+    }, 8000);
+  };
 
   if (failed) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 text-slate-300 ${className}`}
+        data-game-background={isBackground ? 'true' : undefined}
+        className={`flex flex-col items-center justify-center text-slate-300 ${className}`}
         style={{ backgroundColor: fallbackColor }}
         role="img"
         aria-label={alt}
@@ -38,10 +84,19 @@ export const SafeImage: React.FC<SafeImageProps> = ({
 
   return (
     <img
-      src={src}
+      key={imageSrc}
+      data-game-background={isBackground ? 'true' : undefined}
+      src={imageSrc}
       alt={alt}
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
+      loading="eager"
+      fetchPriority={isBackground ? 'high' : 'auto'}
+      decoding="async"
+      onLoad={() => {
+        if (imageSrc !== currentRequest.current) return;
+        if (retryTimer.current !== null) window.clearTimeout(retryTimer.current);
+        setFailed(false);
+      }}
+      onError={() => handleImageError(imageSrc)}
       className={className}
     />
   );

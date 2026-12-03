@@ -3,19 +3,40 @@
 
 @layer base {
   :root {
-    --font-display: 'Outfit', system-ui, sans-serif;
-    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
-    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-display: 'Segoe UI', system-ui, sans-serif;
+    --font-sans: 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
   }
 
   html,
   body,
   #root {
     height: 100%;
+    min-height: 100%;
+    width: 100%;
     margin: 0;
     padding: 0;
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    position: fixed;
+    inset: 0;
+    height: 100dvh;
+    width: 100vw;
+  }
+
+  #root {
+    height: 100dvh;
+    width: 100%;
+  }
+
+  button,
+  [role="button"] {
+    touch-action: manipulation;
   }
 
   * {
@@ -38,14 +59,18 @@
   }
 }
 
-/* Exact 16:9 map containment so building pins align at every screen ratio */
+/* Keep the artwork's coordinate space at 16:9, then crop its outer edges to
+   cover the whole map stage on extra-wide or tall displays. Pins stay attached
+   to the same artwork coordinates. */
 .map-stage-container {
   container-type: size;
 }
 
 .map-16-9-fit {
-  width: min(100cqw, calc(100cqh * 16 / 9));
+  width: max(100cqw, calc(100cqh * 16 / 9));
+  height: max(100cqh, calc(100cqw * 9 / 16));
   aspect-ratio: 16 / 9;
+  flex: none;
 }
 
 .font-display {
@@ -55,6 +80,843 @@
 .font-mono-tabular {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+}
+
+/* Baycrest coastal UI palette shared by the title screen and gameplay UI. */
+.baycrest-app [class~="bg-slate-950"],
+.baycrest-app [class*="bg-slate-950/"] { background-color: #081f2d !important; }
+.baycrest-app [class~="bg-slate-900"],
+.baycrest-app [class*="bg-slate-900/"] { background-color: #0b2d3a !important; }
+.baycrest-app [class~="bg-slate-800"],
+.baycrest-app [class*="bg-slate-800/"] { background-color: #124757 !important; }
+.baycrest-app [class~="bg-slate-700"],
+.baycrest-app [class*="bg-slate-700/"] { background-color: #2e6570 !important; }
+
+.baycrest-app [class~="text-slate-50"],
+.baycrest-app [class~="text-slate-100"] { color: #f1faf7 !important; }
+.baycrest-app [class~="text-slate-200"] { color: #d7ece8 !important; }
+.baycrest-app [class~="text-slate-300"] { color: #b2d2cf !important; }
+.baycrest-app [class~="text-slate-400"] { color: #8aa9a8 !important; }
+.baycrest-app [class~="text-slate-500"],
+.baycrest-app [class~="text-slate-600"] { color: #67898a !important; }
+.baycrest-app [class~="text-slate-950"] { color: #081f2d !important; }
+
+.baycrest-app [class~="text-amber-200"],
+.baycrest-app [class~="text-amber-300"],
+.baycrest-app [class~="text-amber-400"] { color: #f4b183 !important; }
+.baycrest-app [class~="text-sky-300"],
+.baycrest-app [class~="text-sky-400"] { color: #8edbd0 !important; }
+.baycrest-app [class~="text-emerald-300"],
+.baycrest-app [class~="text-emerald-400"] { color: #8be0bd !important; }
+
+.baycrest-app [class~="border-slate-800"],
+.baycrest-app [class*="border-slate-800/"] { border-color: #164858 !important; }
+.baycrest-app [class~="border-slate-700"],
+.baycrest-app [class*="border-slate-700/"] { border-color: #3d7580 !important; }
+.baycrest-app [class*="border-amber-400"] { border-color: #e99a67 !important; }
+
+.baycrest-app [class~="bg-amber-400"] { background-color: #f4a261 !important; }
+.baycrest-app [class~="bg-amber-300"] { background-color: #f7b884 !important; }
+
+.baycrest-app button svg {
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.baycrest-app .map-pin-marker {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 8px 18px rgba(3, 18, 28, 0.35), 0 0 0 1px rgba(184, 243, 228, 0.08);
+}
+
+.baycrest-app .map-pin-marker:hover {
+  box-shadow: 0 10px 22px rgba(3, 18, 28, 0.48), 0 0 0 2px rgba(244, 162, 97, 0.3);
+}
+
+@media (max-width: 640px) {
+  .baycrest-app button {
+    min-height: 48px;
+  }
+
+  .baycrest-app header {
+    gap: 0.25rem;
+  }
+
+  .baycrest-app button svg {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+}
+
+/* The app is a fixed game viewport. Only content panels may scroll internally. */
+.baycrest-app {
+  width: 100%;
+  height: 100dvh;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  .baycrest-app header[data-game-hud="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+    row-gap: 0.25rem;
+    padding: 0.25rem 0.5rem 0.4rem;
+  }
+
+  .baycrest-app header[data-game-hud="true"] > :nth-child(2) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .baycrest-app header[data-game-hud="true"] > :nth-child(1) {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .baycrest-app header[data-game-hud="true"] > :nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .baycrest-app .map-location-pin {
+    min-width: 40px;
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+  .baycrest-app [data-city-map-district-trigger="true"] {
+    display: none;
+  }
+
+  .baycrest-app .city-map-section {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .baycrest-app .city-map-portrait-districts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(0.2rem, 1vw, 0.375rem);
+    padding: clamp(0.35rem, 1.8vw, 0.5rem);
+  }
+
+  .baycrest-app .city-map-portrait-districts button {
+    min-height: clamp(42px, 6.2dvh, 48px);
+    padding: 0.2rem clamp(0.35rem, 1.5vw, 0.55rem);
+  }
+
+  .baycrest-app .city-scene-mobile-actions button {
+    width: 100%;
+    min-width: 0;
+    min-height: clamp(44px, 7dvh, 52px);
+    padding-inline: 0.5rem;
+  }
+
+  .baycrest-app .city-scene-mobile-actions > [role="toolbar"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .baycrest-title-screen [data-title-kicker="true"],
+  .baycrest-title-screen > footer {
+    display: none;
+  }
+
+  .baycrest-title-screen > section {
+    width: 100%;
+    min-width: 0;
+    padding-inline: clamp(1rem, 5vw, 1.5rem);
+  }
+
+  .baycrest-title-screen > section > * {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .baycrest-title-screen > section > div:first-child {
+    margin-bottom: clamp(0.5rem, 1.5dvh, 0.875rem);
+  }
+
+  .baycrest-title-screen > section > p {
+    margin-bottom: clamp(0.75rem, 2dvh, 1.25rem);
+    font-size: clamp(0.82rem, 3.5vw, 1rem);
+    line-height: 1.45;
+  }
+}
+
+/* Compact landscape phones: keep the full title and every menu action in view. */
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 500px) {
+  .baycrest-title-screen > section {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    align-items: center;
+    column-gap: clamp(0.75rem, 3vw, 1.25rem);
+    row-gap: 0.35rem;
+    max-width: none;
+    margin-block: 0;
+    padding-inline: clamp(0.75rem, 4vw, 1.5rem);
+  }
+
+  .baycrest-title-screen > section > div:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+  }
+
+  .baycrest-title-screen > section > div:first-child svg {
+    max-width: clamp(190px, 38vw, 260px);
+  }
+
+  .baycrest-title-screen > section > p {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    margin: 0;
+    font-size: clamp(0.68rem, 1.8vw, 0.82rem);
+    line-height: 1.35;
+  }
+
+  .baycrest-title-screen > section > div:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: center;
+    gap: 0.4rem;
+  }
+
+  .baycrest-title-screen > section > div:last-child button {
+    min-height: 40px;
+    padding-block: 0.35rem;
+    font-size: 0.72rem;
+    gap: 0.35rem;
+  }
+
+  .baycrest-title-screen > section > div:last-child button:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.baycrest-prologue {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-content: stretch;
+}
+
+.baycrest-prologue > [data-prologue-header="true"] {
+  min-width: 0;
+  padding-top: max(clamp(0.35rem, 2vh, 1.5rem), env(safe-area-inset-top));
+}
+
+.baycrest-prologue > [data-prologue-stage="true"] {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 0;
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding-bottom: max(clamp(0.5rem, 3vh, 2rem), env(safe-area-inset-bottom));
+}
+
+.baycrest-prologue [data-prologue-card="true"] {
+  min-width: 0;
+  max-height: 100%;
+  margin-inline: clamp(0.75rem, 2vw, 2rem);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.baycrest-prologue [data-prologue-dialogue="true"] {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-height: 650px) and (orientation: portrait) {
+  .baycrest-prologue > [data-prologue-header="true"] {
+    padding-top: max(0.25rem, env(safe-area-inset-top));
+  }
+
+  .baycrest-prologue > [data-prologue-stage="true"] {
+    padding-bottom: max(0.4rem, env(safe-area-inset-bottom));
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] {
+    padding: 0.75rem;
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] > p {
+    margin-bottom: 0.65rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 767px) and (orientation: portrait) {
+  .baycrest-prologue [data-prologue-card="true"] {
+    padding: clamp(0.55rem, 2.5vw, 0.8rem);
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] > div:last-child {
+    gap: 0.35rem;
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] > div:last-child button {
+    min-height: 0;
+    justify-content: flex-start;
+    gap: 0.3rem;
+    padding: 0.45rem 0.6rem;
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] > div:last-child button h2 {
+    font-size: 0.82rem;
+    line-height: 1.15;
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] > div:last-child button p {
+    margin-top: 0.2rem;
+    font-size: 0.66rem;
+    line-height: 1.2;
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] > div:last-child button > div:last-child {
+    padding-top: 0.2rem;
+    font-size: 0.59rem;
+    line-height: 1.15;
+  }
+}
+
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 600px) {
+  .baycrest-prologue > [data-prologue-header="true"] {
+    padding-inline: max(0.65rem, env(safe-area-inset-left));
+    padding-bottom: 0.15rem;
+    gap: 0.5rem;
+  }
+
+  .baycrest-prologue > [data-prologue-header="true"] h1 {
+    font-size: clamp(0.82rem, 2.6vh, 1.15rem);
+    line-height: 1.15;
+  }
+
+  .baycrest-prologue > [data-prologue-header="true"] button {
+    min-height: 40px;
+    padding-block: 0.35rem;
+  }
+
+  .baycrest-prologue > [data-prologue-stage="true"] {
+    padding-inline: max(0.65rem, env(safe-area-inset-left));
+    padding-bottom: max(0.4rem, env(safe-area-inset-bottom));
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] {
+    padding: clamp(0.5rem, 1.4vw, 0.8rem);
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] > p {
+    max-width: 80ch;
+    margin-bottom: 0.45rem;
+    font-size: clamp(0.68rem, 1.9vh, 0.82rem);
+    line-height: 1.3;
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] > div:last-child {
+    gap: clamp(0.3rem, 0.8vw, 0.6rem);
+  }
+
+  .baycrest-prologue [data-prologue-card="true"] > div:last-child button {
+    min-height: 84px;
+    padding: 0.5rem;
+    gap: 0.35rem;
+  }
+
+  .baycrest-prologue [data-prologue-dialogue="true"] {
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: clamp(0.55rem, 1.5vw, 0.9rem);
+  }
+
+  .baycrest-prologue [data-prologue-dialogue="true"] p {
+    margin-bottom: 0.45rem;
+    font-size: clamp(0.7rem, 1.9vh, 0.85rem);
+    line-height: 1.35;
+  }
+
+  .baycrest-prologue [data-prologue-dialogue="true"] button {
+    min-height: 44px;
+  }
+}
+
+/* Keep the playable scene dominant on short, landscape phone screens. */
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 600px) {
+  .baycrest-app[data-current-screen="scene"] {
+    position: relative;
+  }
+
+  .baycrest-app > header {
+    padding-top: max(0.25rem, env(safe-area-inset-top)) !important;
+    padding-bottom: 0.25rem !important;
+  }
+
+  .baycrest-app header[data-game-hud="true"] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: clamp(0.25rem, 1vw, 0.65rem);
+    min-height: 2.75rem;
+    padding: 0.125rem max(0.5rem, env(safe-area-inset-left)) !important;
+    background-color: rgba(8, 31, 45, 0.64) !important;
+    border-color: rgba(142, 219, 208, 0.18) !important;
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+
+  .baycrest-app header[data-game-hud="true"] button {
+    min-height: 40px;
+    min-width: 40px;
+    padding-block: 0.15rem;
+  }
+
+  .baycrest-app .city-map-section > div:first-child {
+    min-height: 2rem;
+    padding-block: 0;
+    background-color: rgba(11, 45, 58, 0.6) !important;
+    border-color: rgba(142, 219, 208, 0.16) !important;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+
+  .baycrest-app .city-map-section > div:first-child button {
+    min-height: 36px;
+    min-width: 36px;
+    padding-block: 0.1rem;
+  }
+
+  .baycrest-app [data-city-map-district-trigger="true"] {
+    min-height: 36px;
+    padding-inline: 0.6rem;
+  }
+
+  .baycrest-app #hud-quick-actions {
+    max-height: calc(100dvh - 4.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+}
+
+/* Keep the scene visible under the transparent HUD in landscape, as on the map. */
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 600px) {
+  .baycrest-app[data-current-screen="scene"] > header[data-game-hud="true"] {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 40;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    text-shadow: 0 1px 3px rgba(3, 18, 28, 0.98), 0 0 6px rgba(3, 18, 28, 0.85);
+  }
+
+  .baycrest-app[data-current-screen="scene"] header[data-game-hud="true"] button,
+  .baycrest-app[data-current-screen="scene"] header[data-game-hud="true"] > :nth-child(2) > div {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .baycrest-app[data-current-screen="scene"] > main {
+    position: absolute;
+    inset: 0;
+  }
+
+  .baycrest-app[data-current-screen="scene"] [data-location-scene="true"] {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  .baycrest-app[data-current-screen="scene"] [data-location-scene="true"] > [data-scene-weather] {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    max-height: none;
+  }
+
+  .baycrest-app[data-current-screen="scene"] [data-location-scene="true"] > div.lg\:hidden:first-child {
+    position: absolute;
+    inset: 2.75rem 0 auto;
+    z-index: 20;
+    min-height: 1.75rem;
+    padding-inline: max(0.5rem, env(safe-area-inset-left));
+    background: transparent !important;
+    border: 0 !important;
+    text-shadow: 0 1px 3px rgba(3, 18, 28, 0.98), 0 0 6px rgba(3, 18, 28, 0.85);
+  }
+
+  .baycrest-app[data-current-screen="scene"] [data-location-scene="true"] > div.lg\:hidden:nth-child(2) {
+    position: absolute;
+    top: 4.5rem;
+    left: max(0.5rem, env(safe-area-inset-left));
+    z-index: 20;
+    width: auto;
+    padding: 0.15rem 0.4rem;
+    background: transparent !important;
+    border: 0 !important;
+    text-shadow: 0 1px 3px rgba(3, 18, 28, 0.98), 0 0 6px rgba(3, 18, 28, 0.85);
+  }
+
+  .baycrest-app[data-current-screen="scene"] .city-scene-mobile-actions,
+  .baycrest-app[data-current-screen="scene"] [data-location-scene="true"] > [role="toolbar"] {
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 20;
+    max-width: 100%;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    padding-inline: max(0.5rem, env(safe-area-inset-left));
+  }
+}
+
+/* Dialogue keeps the location art and sprites visible above the text interface. */
+.baycrest-app[data-dialogue-open="true"] > header[data-game-hud="true"] {
+  display: none;
+}
+
+.baycrest-app[data-dialogue-open="true"] > main {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100vw;
+  height: 100dvh;
+  padding: 0;
+}
+
+.baycrest-app[data-dialogue-open="true"] [data-location-scene="true"] {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.baycrest-app[data-dialogue-open="true"] [data-location-scene="true"] > [data-scene-weather] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  aspect-ratio: auto;
+}
+
+.baycrest-app[data-dialogue-open="true"] [data-location-scene="true"] > :not([data-scene-weather]) {
+  display: none;
+}
+
+.npc-scene-actor {
+  appearance: none;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: translate 160ms ease;
+}
+
+.npc-scene-actor:focus-visible .npc-scene-caption {
+  text-decoration: underline;
+  text-decoration-color: #f4a261;
+  text-underline-offset: 0.2em;
+}
+
+.npc-scene-actor:not(.is-speaking):hover {
+  translate: 0 -0.15rem;
+}
+
+.npc-scene-actor.is-in-dialogue:not(.is-speaking) {
+  top: 48%;
+}
+
+.npc-scene-sprite {
+  display: block;
+  width: auto;
+  height: clamp(9rem, 29dvh, 22rem);
+  max-width: 42vw;
+  object-fit: contain;
+  object-position: center bottom;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: none;
+  user-select: none;
+  filter: none;
+}
+
+.npc-scene-sprite-speaking {
+  height: clamp(15rem, 46dvh, 40rem);
+  max-width: 58vw;
+}
+
+.npc-scene-actor.is-speaking {
+  top: 58%;
+}
+
+.npc-scene-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 12rem;
+  margin-top: 0.1rem;
+  color: white;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
+.npc-scene-actor.is-speaking .npc-scene-caption {
+  display: none;
+}
+
+.npc-scene-quest-marker {
+  position: absolute;
+  top: -1.4rem;
+  color: #fbbf24;
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+.prologue-character-sprite {
+  position: absolute;
+  right: clamp(0.5rem, 6vw, 6rem);
+  bottom: clamp(9rem, 19dvh, 13rem);
+  display: block;
+  width: auto;
+  height: min(68dvh, 48rem);
+  max-width: 54vw;
+  object-fit: contain;
+  object-position: center bottom;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: none;
+  user-select: none;
+}
+
+.npc-dialogue-layout {
+  width: 100%;
+}
+
+.npc-dialogue-panel {
+  min-width: 0;
+  overflow: visible;
+}
+
+@media (max-width: 1023px) {
+  .npc-scene-sprite {
+    height: min(29dvh, 18rem);
+    max-width: 40vw;
+  }
+
+  .npc-scene-sprite-speaking {
+    height: min(46dvh, 26rem);
+    max-width: 56vw;
+  }
+
+  .npc-scene-actor.is-speaking {
+    top: 56%;
+  }
+
+  .npc-scene-actor.is-in-dialogue:not(.is-speaking) {
+    top: 47%;
+  }
+
+  .npc-scene-caption[data-mobile-hide-label="true"] {
+    display: flex;
+    font-size: 0.68rem;
+  }
+
+  .prologue-character-sprite {
+    right: 0;
+    bottom: clamp(15rem, 34dvh, 21rem);
+    height: min(48dvh, 27rem);
+    max-width: 66vw;
+  }
+}
+
+/* Short landscape phones reserve a tall scene stage and a scrollable dialogue strip. */
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 600px) {
+  .npc-dialogue-overlay {
+    padding: max(0.35rem, env(safe-area-inset-top)) max(0.45rem, env(safe-area-inset-right)) max(0.35rem, env(safe-area-inset-bottom)) max(0.45rem, env(safe-area-inset-left)) !important;
+  }
+
+  .npc-dialogue-layout {
+    max-height: 100%;
+  }
+
+  .npc-dialogue-panel {
+    max-height: none;
+    padding: clamp(0.45rem, 1.25vw, 0.75rem) !important;
+    border-radius: 0.9rem;
+  }
+
+  .npc-dialogue-panel h2 { font-size: clamp(0.85rem, 2.2vh, 1.05rem); line-height: 1.15; }
+  .npc-dialogue-panel [data-dialogue-weather] { margin-bottom: 0.4rem; padding: 0.35rem 0.5rem; font-size: 0.65rem; line-height: 1.25; }
+  .npc-dialogue-panel p { margin-bottom: 0.5rem; font-size: clamp(0.72rem, 1.9vh, 0.9rem); line-height: 1.35; }
+  .npc-dialogue-panel [data-dialogue-weather] + div { margin-bottom: 0.4rem; }
+  .npc-dialogue-panel button { min-height: 2.5rem; padding: 0.35rem 0.55rem; font-size: 0.7rem; line-height: 1.25; }
+  .npc-dialogue-panel button[aria-label="Close dialogue"] { min-width: 2.5rem; min-height: 2.5rem; }
+  .npc-dialogue-panel > div:last-child { gap: 0.35rem; }
+
+  .npc-scene-sprite-speaking {
+    height: min(42dvh, 18rem);
+    max-width: 52vw;
+  }
+
+  .npc-scene-actor.is-speaking {
+    top: 57%;
+  }
+
+  .npc-scene-actor.is-in-dialogue:not(.is-speaking) {
+    top: 47%;
+  }
+
+  .prologue-character-sprite {
+    bottom: clamp(10rem, 38dvh, 14rem);
+    height: min(50dvh, 18rem);
+    max-width: 42vw;
+  }
+}
+
+/* In the landscape APK map, draw the whole canvas behind both compact HUD rows.
+   The glass surfaces now reveal the actual artwork instead of the solid app base. */
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 600px) {
+  .baycrest-app[data-current-screen="map"] {
+    position: relative;
+  }
+
+  .baycrest-app[data-current-screen="map"] > header[data-game-hud="true"] {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 40;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    text-shadow: 0 1px 3px rgba(3, 18, 28, 0.98), 0 0 6px rgba(3, 18, 28, 0.85);
+  }
+
+  .baycrest-app[data-current-screen="map"] header[data-game-hud="true"] > :nth-child(2) > div,
+  .baycrest-app[data-current-screen="map"] header[data-game-hud="true"] > :nth-child(2) > button,
+  .baycrest-app[data-current-screen="map"] header[data-game-hud="true"] > :nth-child(3) button {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .baycrest-app[data-current-screen="map"] header[data-game-hud="true"] > :nth-child(2) > div {
+    padding-inline: 0.15rem;
+    font-size: 0.75rem;
+  }
+
+  .baycrest-app[data-current-screen="map"] > main {
+    position: absolute;
+    inset: 0;
+  }
+
+  .baycrest-app[data-current-screen="map"] .city-map-section {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  .baycrest-app[data-current-screen="map"] .city-map-section > div:first-child {
+    position: absolute;
+    inset: 2.75rem 0 auto;
+    z-index: 30;
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    font-size: 0.75rem;
+    text-shadow: 0 1px 3px rgba(3, 18, 28, 0.98), 0 0 6px rgba(3, 18, 28, 0.85);
+  }
+
+  .baycrest-app[data-current-screen="map"] .city-map-section > div:first-child button {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .baycrest-app[data-current-screen="map"] .map-stage-container {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+@media (max-width: 1023px) {
+  .baycrest-app [data-mobile-hide-label="true"] {
+    display: none;
+  }
+
+}
+
+/* Mobile and tablet map pins keep readable short place names beneath each icon. */
+@media (max-width: 1023px) {
+  .baycrest-app .map-location-pin .map-pin-marker {
+    max-width: clamp(52px, 16vw, 82px);
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.2rem 0.25rem;
+  }
+
+  .baycrest-app .map-location-pin .map-location-name {
+    display: block;
+    max-width: clamp(44px, 13vw, 72px);
+    overflow: hidden;
+    font-size: clamp(7px, 1.1vw, 9px);
+    line-height: 1.1;
+    text-align: center;
+    text-overflow: ellipsis;
+  }
+}
+
+/* Credits get wider columns on short landscape screens so copy has room to breathe. */
+@media (max-width: 1023px) and (orientation: landscape) and (max-height: 600px) {
+  .credits-page .credits-section-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+
+  .credits-page .credits-team-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(0.5rem, 2vw, 1.25rem);
+  }
 }
 
 @keyframes hotspotPulse {

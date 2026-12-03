@@ -52,7 +52,12 @@ export const WeatherOverlay: React.FC<WeatherOverlayProps> = ({
         className="absolute inset-0 pointer-events-none overflow-hidden transition-opacity duration-500"
       >
         {/* Cool overcast sky wash */}
-        <div className="absolute inset-0 bg-slate-800/20" />
+        {/* Use explicit RGBA here: WebViews with color-mix compositing bugs can
+            turn Tailwind's translucent color utility into a fully opaque wash. */}
+        <div
+          className="absolute inset-0"
+          style={{ backgroundColor: 'rgba(30, 41, 59, 0.2)' }}
+        />
         {/* Drifting upper cloud veil */}
         <div
           className="anim-weather-cloud absolute -top-8 -left-16 right-[-16%] h-2/5 opacity-80"
@@ -75,6 +80,12 @@ export const WeatherOverlay: React.FC<WeatherOverlayProps> = ({
   }
 
   // activeWeather === 'rainy'
+  // Keep rain outdoors; indoor scenes can mention the storm in their copy
+  // without carrying the visual weather effect inside.
+  if (!isOutdoor && variant === 'scene') {
+    return null;
+  }
+
   const showFullRain = isOutdoor || variant === 'map';
 
   return (

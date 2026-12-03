@@ -1,12 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
-import { CityMap } from './components/CityMap';
-import { DialogueModal } from './components/DialogueModal';
-import { GameGuideModal } from './components/GameGuideModal';
-import { GameHud } from './components/GameHud';
-import { LocationScene } from './components/LocationScene';
-import { PrologueCutscene } from './components/PrologueCutscene';
-import { PhoneAppTab, SmartphoneModal } from './components/SmartphoneModal';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { TitleScreen } from './components/TitleScreen';
+import { CreditsPage } from './components/CreditsPage';
+import type { PhoneAppTab } from './components/SmartphoneModal';
 import { DIALOGUE_NODES } from './game/dialogues';
 import {
   advanceTimeState,
@@ -27,6 +22,8 @@ import {
   saveToSlot,
 } from './game/saveSystem';
 import { soundFx } from './game/sound';
+import { CITY_MAP_IMAGE, LOCATION_IMAGES } from './game/assets';
+import { getImageRequestUrl, preloadImage, preloadImageWithRetry } from './game/imageCache';
 import {
   BusinessId,
   DialogueChoice,
@@ -40,6 +37,42 @@ import {
   StateEffect,
 } from './game/types';
 import { LOCATIONS, TIME_META, WEATHER_META } from './game/worldData';
+
+const DialogueModal = lazy(() =>
+  import('./components/DialogueModal').then((module) => ({ default: module.DialogueModal }))
+);
+const GameGuideModal = lazy(() =>
+  import('./components/GameGuideModal').then((module) => ({ default: module.GameGuideModal }))
+);
+const PrologueCutscene = lazy(() =>
+  import('./components/PrologueCutscene').then((module) => ({ default: module.PrologueCutscene }))
+);
+const SmartphoneModal = lazy(() =>
+  import('./components/SmartphoneModal').then((module) => ({ default: module.SmartphoneModal }))
+);
+const CityMap = lazy(() =>
+  import('./components/CityMap').then((module) => ({ default: module.CityMap }))
+);
+const GameHud = lazy(() =>
+  import('./components/GameHud').then((module) => ({ default: module.GameHud }))
+);
+const LocationScene = lazy(() =>
+  import('./components/LocationScene').then((module) => ({ default: module.LocationScene }))
+);
+
+const LoadingScreen = () => (
+  <div className="baycrest-app h-dvh w-screen grid place-items-center bg-[#081f2d] text-[#b9f3e4] text-sm">
+    Loading Baycrest…
+  </div>
+);
+
+const NIGHT_CLOSED_LOCATIONS: LocationId[] = [
+  'bank',
+  'mall',
+  'office',
+  'rooftop',
+  'gym',
+];
 
 function summarizeEffect(effect?: StateEffect): string | null {
   if (!effect) return null;
@@ -107,9 +140,21 @@ export default function App() {
   const [phoneOpen, setPhoneOpen] = useState(false);
   const [phoneTab, setPhoneTab] = useState<PhoneAppTab>('quests');
   const [guideOpen, setGuideOpen] = useState(false);
+  const [creditsOpen, setCreditsOpen] = useState(false);
   const [muted, setMuted] = useState(false);
   const [musicEnabled, setMusicEnabled] = useState(false);
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [isLoadingLocation, setIsLoadingLocation] = useState(false);
+  const locationLoadLock = useRef(false);
+  const [isAdvancingTime, setIsAdvancingTime] = useState(false);
+  const [isTimeBlackout, setIsTimeBlackout] = useState(false);
+  const timeAdvanceLock = useRef(false);
+  const [backgroundRefresh, setBackgroundRefresh] = useState<{
+    src: string;
+    key: number;
+    retrySeed: number;
+  } | null>(null);
+  const [resolvedBackgroundUrl, setResolvedBackgroundUrl] = useState<string | null>(null);
   const [sceneToast, setSceneToast] = useState<string | null>(null);
 
   const refreshSaveMetadata = useCallback(() => {
@@ -159,6 +204,44 @@ export default function App() {
     }, 3400);
   }, []);
 
+  const currentBackgroundSrc = gameState.currentScreen === 'title' || gameState.currentScreen === 'map'
+    ? CITY_MAP_IMAGE
+    : gameState.currentScreen === 'scene'
+    ? LOCATION_IMAGES[gameState.currentLocation]
+    : null;
+  const currentBackgroundUrl = currentBackgroundSrc
+    ? getImageRequestUrl(
+        currentBackgroundSrc,
+        backgroundRefresh?.src === currentBackgroundSrc ? backgroundRefresh.key : 0,
+        backgroundRefresh?.src === currentBackgroundSrc ? backgroundRefresh.retrySeed : 0
+      )
+    : null;
+
+  useEffect(() => {
+    if (!currentBackgroundSrc || !currentBackgroundUrl) {
+      setResolvedBackgroundUrl(null);
+      return;
+    }
+
+    let active = true;
+    setResolvedBackgroundUrl(null);
+    void preloadImageWithRetry(currentBackgroundUrl, 0).then((attempt) => {
+      if (!active) return;
+      if (attempt !== null && attempt > 0 && currentBackgroundSrc) {
+        setBackgroundRefresh({ src: currentBackgroundSrc, key: 0, retrySeed: attempt });
+      }
+      // After exhausting retries, show SafeImage's visible fallback instead of
+      // holding the whole screen behind a permanent loading gate.
+      setResolvedBackgroundUrl(currentBackgroundUrl);
+      if (attempt === null) {
+        showToast('A background image is unavailable. The scene fallback is shown; revisit to retry.');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentBackgroundSrc, currentBackgroundUrl, showToast]);
+
   const runScreenTransition = useCallback((updater: (prev: GameState) => GameState) => {
     setIsTransitioning(true);
     window.setTimeout(() => {
@@ -171,6 +254,8 @@ export default function App() {
     const storage = getBrowserStorage();
     const recent = getMostRecentSaveSlot(storage);
     soundFx.playTravel();
+    soundFx.startAmbientMusic();
+    setMusicEnabled(true);
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -191,6 +276,8 @@ export default function App() {
 
   const handleNewGame = useCallback(() => {
     soundFx.playTravel();
+    soundFx.startAmbientMusic();
+    setMusicEnabled(true);
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();
     }
@@ -246,6 +333,8 @@ export default function App() {
       const loaded = loadFromSlot(storage, slotId);
       if (!loaded) return;
       soundFx.playTravel();
+      soundFx.startAmbientMusic();
+      setMusicEnabled(true);
       setActiveDialogueId(null);
       setDialogueBanner(null);
       setPhoneOpen(false);
@@ -286,12 +375,38 @@ export default function App() {
   );
 
   const handleSelectLocation = useCallback(
-    (locationId: LocationId) => {
+    async (locationId: LocationId) => {
+      if (locationLoadLock.current) return;
+      if (
+        gameState.timeOfDay === 'night' &&
+        NIGHT_CLOSED_LOCATIONS.includes(locationId)
+      ) {
+        soundFx.playTap();
+        showToast(`It is late at ${LOCATIONS[locationId].name} · Come back tomorrow`);
+        return;
+      }
       soundFx.playTravel();
       setActiveDialogueId(null);
-      runScreenTransition((prev) => travelToLocation(prev, locationId));
+      locationLoadLock.current = true;
+      setIsLoadingLocation(true);
+      try {
+        const src = LOCATION_IMAGES[locationId];
+        const loadedAttempt = await preloadImageWithRetry(src, 0);
+        if (loadedAttempt === null) {
+          showToast('This scene could not be loaded. Check available storage and tap the location to retry.');
+          return;
+        }
+
+        // A retry may have succeeded through a cache-busted URL. Pass that same
+        // URL variant to SafeImage so it reuses the decoded browser cache entry.
+        setBackgroundRefresh({ src, key: 0, retrySeed: loadedAttempt });
+        runScreenTransition((prev) => travelToLocation(prev, locationId));
+      } finally {
+        locationLoadLock.current = false;
+        setIsLoadingLocation(false);
+      }
     },
-    [runScreenTransition]
+    [gameState.timeOfDay, runScreenTransition, showToast]
   );
 
   const handleReturnToMap = useCallback(() => {
@@ -301,24 +416,83 @@ export default function App() {
     runScreenTransition((prev) => returnToCityMap(prev));
   }, [runScreenTransition]);
 
+  const handleReturnToTitle = useCallback(() => {
+    soundFx.playTap();
+    setPhoneOpen(false);
+    setGuideOpen(false);
+    setCreditsOpen(false);
+    setActiveDialogueId(null);
+    setDialogueBanner(null);
+    setGameState((prev) => {
+      const nextState = { ...prev, currentScreen: 'title' as const };
+      performAutosave(nextState, 'Returned to title');
+      return nextState;
+    });
+  }, [performAutosave]);
+
   const handleAdvanceTime = useCallback(() => {
+    if (timeAdvanceLock.current) return;
     soundFx.playTap();
     if (gameState.timeOfDay === 'night') {
       showToast('Night stays until you sleep · Rest & Sleep at Your Apartment for Morning');
       return;
     }
-    const nextState = advanceTimeState(gameState, 1);
-    setGameState(nextState);
-    if (nextState.weather !== gameState.weather) {
-      showToast(
-        `${TIME_META[nextState.timeOfDay].label} · Weather changed to ${WEATHER_META[nextState.weather].label}`
-      );
-    } else {
-      showToast(
-        `${TIME_META[nextState.timeOfDay].label} · Dynamic NPC routines updated`
-      );
-    }
-  }, [gameState, showToast]);
+    timeAdvanceLock.current = true;
+    setIsAdvancingTime(true);
+
+    // Confirm the image actually rendered by the scene. Only cache-bust/retry
+    // when the visible image is missing, so normal Wait clicks reuse the bitmap.
+    const sceneImage = gameState.currentScreen === 'map'
+      ? CITY_MAP_IMAGE
+      : LOCATION_IMAGES[gameState.currentLocation];
+    const visibleBackground = document.querySelector<HTMLImageElement>(
+      'img[data-game-background="true"]'
+    );
+    const visibleBackgroundReady = Boolean(
+      visibleBackground?.complete && visibleBackground.naturalWidth > 0
+    );
+    const refreshKey = backgroundRefresh?.src === sceneImage
+      ? backgroundRefresh.key + 1
+      : 1;
+    const minimumTransition = new Promise<void>((resolve) => window.setTimeout(resolve, 450));
+    const visibleBackgroundSrc = visibleBackground?.currentSrc || visibleBackground?.src;
+    const imageReady = visibleBackgroundReady && visibleBackgroundSrc
+      ? preloadImage(visibleBackgroundSrc).then(() => 0).catch(() => null)
+      : preloadImageWithRetry(sceneImage, refreshKey);
+
+    void Promise.all([minimumTransition, imageReady]).then(([, retrySeed]) => {
+      if (retrySeed === null) {
+        timeAdvanceLock.current = false;
+        setIsAdvancingTime(false);
+        showToast('The background is still loading · Tap Wait to retry');
+        return;
+      }
+
+      // Briefly cover the scene before applying the new lighting/weather state.
+      setIsTimeBlackout(true);
+      window.setTimeout(() => {
+        const nextState = advanceTimeState(gameState, 1);
+        if (!visibleBackgroundReady) {
+          setBackgroundRefresh({ src: sceneImage, key: refreshKey, retrySeed });
+        }
+        setGameState(nextState);
+        if (nextState.weather !== gameState.weather) {
+          showToast(
+            `${TIME_META[nextState.timeOfDay].label} · Weather changed to ${WEATHER_META[nextState.weather].label}`
+          );
+        } else {
+          showToast(
+            `${TIME_META[nextState.timeOfDay].label} · Dynamic NPC routines updated`
+          );
+        }
+        window.setTimeout(() => setIsTimeBlackout(false), 240);
+        window.setTimeout(() => {
+          timeAdvanceLock.current = false;
+          setIsAdvancingTime(false);
+        }, 450);
+      }, 350);
+    });
+  }, [backgroundRefresh, gameState, showToast]);
 
   const openDialogueNode = useCallback((nodeId: string) => {
     const node = DIALOGUE_NODES[nodeId];
@@ -443,56 +617,78 @@ export default function App() {
     });
   }, [muted]);
 
+  if (currentBackgroundUrl && resolvedBackgroundUrl !== currentBackgroundUrl) {
+    return <LoadingScreen />;
+  }
+
   if (gameState.currentScreen === 'title') {
     return (
       <>
         <TitleScreen
           mostRecentSave={mostRecentSave}
           saveSlots={saveSlots}
-          isGuideOpen={guideOpen}
+          isGuideOpen={guideOpen || creditsOpen}
           onContinueMostRecent={handleContinueMostRecent}
           onNewGame={handleNewGame}
           onOpenGuide={() => {
             soundFx.playTap();
             setGuideOpen(true);
           }}
+          onOpenCredits={() => {
+            soundFx.playTap();
+            setCreditsOpen(true);
+          }}
           onLoadSlot={handleLoadSlot}
           onDeleteSlot={handleDeleteSlot}
         />
         {guideOpen && (
-          <GameGuideModal
-            state={gameState}
-            onClose={() => {
-              soundFx.playTap();
-              setGuideOpen(false);
-            }}
-          />
+          <Suspense fallback={<LoadingScreen />}>
+            <GameGuideModal
+              state={gameState}
+              onClose={() => {
+                soundFx.playTap();
+                setGuideOpen(false);
+              }}
+            />
+          </Suspense>
         )}
+        {creditsOpen && <CreditsPage onClose={() => { soundFx.playTap(); setCreditsOpen(false); }} />}
       </>
     );
   }
 
   if (gameState.currentScreen === 'prologue') {
     return (
-      <PrologueCutscene
-        onSelectOrigin={handleSelectOrigin}
-        onSkipPrologue={handleSkipPrologue}
-      />
+      <Suspense fallback={<LoadingScreen />}>
+        <PrologueCutscene
+          onSelectOrigin={handleSelectOrigin}
+          onSkipPrologue={handleSkipPrologue}
+        />
+      </Suspense>
     );
   }
 
   const activeDialogueNode = activeDialogueId
     ? DIALOGUE_NODES[activeDialogueId]
     : null;
+  const activeBackgroundSrc = gameState.currentScreen === 'map'
+    ? CITY_MAP_IMAGE
+    : LOCATION_IMAGES[gameState.currentLocation];
+  const activeBackgroundRefresh = backgroundRefresh?.src === activeBackgroundSrc
+    ? backgroundRefresh
+    : null;
 
   return (
-    <div className="h-dvh w-screen overflow-hidden flex flex-col bg-slate-950 text-slate-50 select-none">
+    <Suspense fallback={<LoadingScreen />}>
+      <div data-current-screen={gameState.currentScreen} data-dialogue-open={activeDialogueNode ? 'true' : 'false'} style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'env(safe-area-inset-left)', paddingRight: 'env(safe-area-inset-right)' }} className="baycrest-app h-dvh w-full max-w-full overflow-hidden flex flex-col bg-slate-950 text-slate-50 select-none">
       <GameHud
         state={gameState}
         muted={muted}
         musicEnabled={musicEnabled}
         onReturnToMap={handleReturnToMap}
+        onReturnToTitle={handleReturnToTitle}
         onAdvanceTime={handleAdvanceTime}
+        isTimeAdvancing={isAdvancingTime}
         onOpenGuide={() => {
           soundFx.playTap();
           setGuideOpen(true);
@@ -509,18 +705,35 @@ export default function App() {
 
       {/* Smooth Scene Transition Wrapper */}
       <main
-        className={`relative flex-1 flex flex-col overflow-hidden transition-all duration-150 ease-out ${
+        aria-busy={isAdvancingTime || isLoadingLocation}
+          className={`relative flex-1 flex flex-col overflow-hidden transition-all duration-150 ease-out ${
+          isAdvancingTime || isLoadingLocation ? 'pointer-events-none' : ''
+        } ${
           isTransitioning ? 'opacity-0 scale-[0.985]' : 'opacity-100 scale-100'
         }`}
       >
         {gameState.currentScreen === 'map' ? (
-          <CityMap state={gameState} onSelectLocation={handleSelectLocation} />
+        <CityMap
+          state={gameState}
+          onSelectLocation={handleSelectLocation}
+          backgroundReloadKey={activeBackgroundRefresh?.key ?? 0}
+          backgroundRetrySeed={activeBackgroundRefresh?.retrySeed ?? 0}
+        />
         ) : (
           <LocationScene
             state={gameState}
+            activeSpeakerNpcId={activeDialogueNode?.speakerNpcId}
             onTalkToNpc={handleTalkToNpc}
             onInteractObject={handleInteractObject}
+            backgroundReloadKey={activeBackgroundRefresh?.key ?? 0}
+            backgroundRetrySeed={activeBackgroundRefresh?.retrySeed ?? 0}
           />
+        )}
+
+        {isLoadingLocation && (
+          <div role="status" className="absolute inset-0 z-30 grid place-items-center bg-slate-950/75 text-sm font-medium text-amber-200">
+            Loading scene…
+          </div>
         )}
 
         {/* Lightweight Action Result Toast */}
@@ -528,7 +741,7 @@ export default function App() {
           <div
             role="status"
             aria-live="polite"
-            className="pointer-events-none fixed bottom-20 left-1/2 -translate-x-1/2 z-30 px-4 py-2 rounded-xl bg-slate-950/95 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-medium shadow-2xl whitespace-nowrap"
+            className="pointer-events-none fixed bottom-[max(5rem,calc(env(safe-area-inset-bottom)+4.5rem))] left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2rem)] max-w-md px-4 py-2 rounded-xl bg-slate-950/95 border border-amber-400/50 text-amber-200 text-xs sm:text-sm font-medium shadow-2xl text-center break-words"
           >
             {sceneToast}
           </div>
@@ -537,55 +750,70 @@ export default function App() {
 
       {/* Visual Novel Dialogue Overlay */}
       {activeDialogueNode && (
-        <DialogueModal
-          node={activeDialogueNode}
-          state={gameState}
-          feedbackBanner={dialogueBanner}
-          onSelectChoice={handleSelectChoice}
-          onClose={() => {
-            soundFx.playTap();
-            setActiveDialogueId(null);
-            setDialogueBanner(null);
-          }}
-        />
+        <Suspense fallback={null}>
+          <DialogueModal
+            node={activeDialogueNode}
+            state={gameState}
+            feedbackBanner={dialogueBanner}
+            onSelectChoice={handleSelectChoice}
+            onClose={() => {
+              soundFx.playTap();
+              setActiveDialogueId(null);
+              setDialogueBanner(null);
+            }}
+          />
+        </Suspense>
       )}
 
       {/* In-Game Smartphone Overlay (Save/Load, Ventures, Stories, Routines, Profile) */}
       {phoneOpen && (
-        <SmartphoneModal
-          state={gameState}
-          saveSlots={saveSlots}
-          initialTab={phoneTab}
-          musicEnabled={musicEnabled}
-          muted={muted}
-          onClose={() => {
-            soundFx.playTap();
-            setPhoneOpen(false);
-          }}
-          onOpenGuide={() => {
-            soundFx.playTap();
-            setPhoneOpen(false);
-            setGuideOpen(true);
-          }}
-          onToggleMusic={handleToggleMusic}
-          onSaveSlot={handleSaveSlot}
-          onLoadSlot={handleLoadSlot}
-          onDeleteSlot={handleDeleteSlot}
-          onBuyOrUpgradeBusiness={handleBuyOrUpgradeBusiness}
-          onResetGame={handleNewGame}
-        />
+        <Suspense fallback={<LoadingScreen />}>
+          <SmartphoneModal
+            state={gameState}
+            saveSlots={saveSlots}
+            initialTab={phoneTab}
+            musicEnabled={musicEnabled}
+            muted={muted}
+            onClose={() => {
+              soundFx.playTap();
+              setPhoneOpen(false);
+            }}
+            onOpenGuide={() => {
+              soundFx.playTap();
+              setPhoneOpen(false);
+              setGuideOpen(true);
+            }}
+            onToggleMusic={handleToggleMusic}
+            onSaveSlot={handleSaveSlot}
+            onLoadSlot={handleLoadSlot}
+            onDeleteSlot={handleDeleteSlot}
+            onBuyOrUpgradeBusiness={handleBuyOrUpgradeBusiness}
+            onResetGame={handleNewGame}
+          />
+        </Suspense>
       )}
 
       {/* Game Guide & Content Encyclopedia Overlay */}
       {guideOpen && (
-        <GameGuideModal
-          state={gameState}
-          onClose={() => {
-            soundFx.playTap();
-            setGuideOpen(false);
-          }}
-        />
+        <Suspense fallback={<LoadingScreen />}>
+          <GameGuideModal
+            state={gameState}
+            onClose={() => {
+              soundFx.playTap();
+              setGuideOpen(false);
+            }}
+          />
+        </Suspense>
       )}
-    </div>
+      <div
+        aria-hidden="true"
+        className={`fixed inset-0 z-[100] grid place-items-center bg-black transition-opacity duration-200 ${
+          isTimeBlackout ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
+      >
+        <span className="text-xs font-medium tracking-wide text-slate-400">Time passing…</span>
+      </div>
+      </div>
+    </Suspense>
   );
 }

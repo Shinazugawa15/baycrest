@@ -1,0 +1,8 @@
+{
+  "appId": "com.baycrest.chronicles",
+  "appName": "Baycrest Chronicles",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}

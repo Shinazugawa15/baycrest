@@ -692,8 +692,8 @@ export const LOCATIONS: Record<string, LocationDefinition> = {
     unlockedByDefault: false,
     isOutdoor: true,
     unlockRequirementLabel: 'Reach 20 Reputation & talk to Victoria or Arthur for a VIP pass.',
-    openTimes: ['evening', 'night'],
-    hoursLabel: 'Evening – Night',
+    openTimes: ['evening'],
+    hoursLabel: 'Evening Only',
     hotspots: [
       {
         id: 'rooftop_lounge',

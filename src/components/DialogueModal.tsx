@@ -2,14 +2,11 @@ import React from 'react';
 import {
   Cloud,
   CloudRain,
-  Heart,
   Lock,
-  ShieldCheck,
   Sparkles,
   Sun,
   X,
 } from 'lucide-react';
-import { NPC_PORTRAITS } from '../game/assets';
 import {
   canSelectChoice,
   getLocationWeatherDialogueContext,
@@ -17,8 +14,7 @@ import {
   normalizeWeather,
 } from '../game/engine';
 import { DialogueChoice, DialogueNode, GameState, WeatherType } from '../game/types';
-import { LOCATIONS, NPCS, WEATHER_META } from '../game/worldData';
-import { SafeImage } from './SafeImage';
+import { LOCATIONS, WEATHER_META } from '../game/worldData';
 
 function getDialogueWeatherIcon(weather: WeatherType) {
   switch (weather) {
@@ -46,8 +42,6 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
   onSelectChoice,
   onClose,
 }) => {
-  const npc = node.speakerNpcId ? NPCS[node.speakerNpcId] : null;
-  const rel = node.speakerNpcId ? state.relationships[node.speakerNpcId] : null;
   const isEntryGreeting =
     Boolean(node.speakerNpcId) && node.id.endsWith('_start');
   const greetingContext =
@@ -68,46 +62,13 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`Interaction with ${node.speakerName}`}
-      className="fixed inset-0 z-40 flex flex-col justify-end bg-slate-950/68 p-3 sm:p-6 overflow-y-auto"
+      data-npc-dialogue="true"
+      style={{ paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}
+      className="fixed inset-0 z-40 flex flex-col justify-end overflow-hidden npc-dialogue-overlay"
     >
-      <div className="w-full max-w-4xl mx-auto flex flex-col md:flex-row md:items-end gap-4">
-        {/* Character Portrait Stage (when talking to an NPC) */}
-        {npc && node.speakerNpcId && (
-          <div className="flex md:flex-col items-end md:items-center gap-3 shrink-0">
-            <div className="w-28 h-36 sm:w-36 sm:h-48 md:w-56 md:h-72 rounded-2xl overflow-hidden border-2 border-amber-300/80 shadow-2xl bg-slate-900 shrink-0 anim-actor-standing">
-              <SafeImage
-                src={NPC_PORTRAITS[node.speakerNpcId]}
-                alt={npc.name}
-                className="w-full h-full object-cover object-top"
-                fallbackLabel={npc.name}
-              />
-            </div>
-
-            {rel && (
-              <div className="md:w-full bg-slate-950/92 border border-slate-800 rounded-xl px-3 py-2 text-xs space-y-1.5 flex-1 md:flex-none">
-                <div className="font-display font-bold text-white truncate">
-                  {npc.name}
-                </div>
-                <div className="text-[11px] text-slate-400 truncate">
-                  {npc.role}
-                </div>
-                <div className="flex items-center justify-between gap-3 pt-1 font-mono-tabular">
-                  <span className="flex items-center gap-1 text-rose-300">
-                    <Heart className="w-3.5 h-3.5" />
-                    {rel.affection}
-                  </span>
-                  <span className="flex items-center gap-1 text-emerald-300">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    {rel.trust}
-                  </span>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Visual Novel Dialogue Box */}
-        <div className="flex-1 bg-slate-950/96 border border-slate-700 rounded-2xl shadow-2xl p-4 sm:p-6">
+      <div data-dialogue-layout="true" className="relative z-10 w-full max-w-5xl mx-auto npc-dialogue-layout">
+        {/* The speaker stays in the location scene; only the text interface sits above it. */}
+        <div data-dialogue-panel="true" className="bg-slate-950/90 border border-slate-700/70 rounded-2xl shadow-2xl p-3 sm:p-4 npc-dialogue-panel">
           {/* Speaker Header */}
           <div className="flex items-start justify-between gap-3 mb-2">
             <div>
@@ -132,7 +93,7 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close dialogue"
-              className="min-h-[44px] min-w-[44px] -mt-1 -mr-1 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 flex items-center justify-center cursor-pointer transition-colors"
+              className="min-h-[48px] min-w-[48px] -mt-1 -mr-1 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 flex items-center justify-center cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -141,7 +102,7 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
           {/* Location & Weather Atmospheric Dialogue Context */}
           <div
             data-dialogue-weather={weather}
-            className="mb-3 px-3 py-2 rounded-lg bg-slate-900/90 border border-slate-800 text-xs text-slate-300 space-y-1.5"
+            className="hidden"
           >
             <div className="flex items-start gap-2">
               <WeatherIcon
@@ -171,18 +132,18 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
 
           {/* Outcome / Consequence Banner */}
           {feedbackBanner && (
-            <div className="mb-3 px-3 py-2 rounded-lg bg-amber-400/15 border border-amber-400/40 text-xs font-medium text-amber-200">
+            <div className="mb-2 px-3 py-1.5 rounded-lg bg-amber-400/15 border border-amber-400/40 text-xs font-medium text-amber-200">
               {feedbackBanner}
             </div>
           )}
 
           {/* Dialogue Prose */}
-          <p className="text-slate-100 text-sm sm:text-base leading-relaxed max-w-[65ch] mb-5">
+          <p data-dialogue-text="true" className="text-slate-100 text-sm sm:text-base leading-snug max-w-[75ch] mb-3">
             {node.text}
           </p>
 
           {/* Choice Buttons */}
-          <div className="flex flex-col gap-2">
+          <div data-dialogue-choices="true" className="grid grid-cols-1 min-[560px]:grid-cols-2 gap-1.5">
             {node.choices.map((choice) => {
               const check = canSelectChoice(state, choice.condition);
 
@@ -192,15 +153,15 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
                   type="button"
                   disabled={!check.allowed}
                   onClick={() => onSelectChoice(choice)}
-                  className={`min-h-[46px] w-full text-left px-4 py-2.5 rounded-xl border text-sm font-medium transition-all flex items-center justify-between gap-3 ${
+                  className={`min-h-[42px] w-full min-w-0 text-left px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors flex flex-col items-start sm:flex-row sm:items-center sm:justify-between gap-1 sm:gap-2 ${
                     check.allowed
                       ? 'bg-slate-900 hover:bg-amber-400 hover:text-slate-950 hover:border-amber-300 border-slate-700 text-slate-100 cursor-pointer active:scale-[0.99]'
                       : 'bg-slate-900/40 border-slate-800/70 text-slate-500 cursor-not-allowed'
                   }`}
                 >
-                  <span>{choice.label}</span>
+                  <span className="w-full min-w-0 whitespace-normal break-words leading-tight">{choice.label}</span>
                   {!check.allowed && check.reason && (
-                    <span className="text-xs text-slate-400 flex items-center gap-1 shrink-0">
+                    <span className="max-w-full whitespace-normal break-words text-xs text-slate-400 flex items-start gap-1 sm:shrink-0">
                       <Lock className="w-3.5 h-3.5" />
                       {check.reason}
                     </span>
