@@ -2,6 +2,8 @@
 
 Baycrest Chronicles is an offline visual novel and city exploration game. Meet locals, choose how conversations unfold, explore the coastal city, and build your own story.
 
+See the [Game Design Document](docs/GDD.md) for the current game context, systems, design decisions, and open questions.
+
 ## Features
 
 - Explore Baycrest from a point-and-click city map and visit locations around town.
