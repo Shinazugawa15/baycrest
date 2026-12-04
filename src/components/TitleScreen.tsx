@@ -11,6 +11,7 @@ import {
 import { CITY_MAP_IMAGE } from '../game/assets';
 import { SaveSlotId, SaveSlotSummary } from '../game/types';
 import { SafeImage } from './SafeImage';
+import { useModalFocus } from './useModalFocus';
 
 interface TitleScreenProps {
   mostRecentSave: SaveSlotSummary | null;
@@ -49,6 +50,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onLoadSlot,
   onDeleteSlot,
 }) => {
+  const dialogRef = useModalFocus<HTMLDivElement>();
   const [loadMenuOpen, setLoadMenuOpen] = useState(false);
   const existingSaves = saveSlots.filter((s) => s.exists);
   const hasSavedGame = Boolean(mostRecentSave);
@@ -230,6 +232,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* Load Saved Game Modal */}
       {loadMenuOpen && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Load Saved Game"

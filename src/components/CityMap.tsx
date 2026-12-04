@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useModalFocus } from './useModalFocus';
 import {
   Briefcase,
   Building2,
@@ -88,6 +89,7 @@ export const CityMap: React.FC<CityMapProps> = ({
   backgroundReloadKey,
   backgroundRetrySeed,
 }) => {
+  const dialogRef = useModalFocus<HTMLDivElement>();
   const [lockedNotice, setLockedNotice] = useState<LocationDefinition | null>(null);
   const [districtsDrawerOpen, setDistrictsDrawerOpen] = useState(false);
   const timeInfo = TIME_META[state.timeOfDay];
@@ -391,6 +393,7 @@ export const CityMap: React.FC<CityMapProps> = ({
       {/* Mobile/Tablet Districts Picker */}
       {districtsDrawerOpen && (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Baycrest Districts List"

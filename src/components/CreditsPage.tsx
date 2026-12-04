@@ -9,8 +9,8 @@ interface CreditsPageProps {
 
 const team = [
   'Rhenzel James Ivan G. Lacao',
-  'Alyssa Nicole Laurdauz',
-  'Diannakim Lazona',
+  'Alyssa Nicole A. Laudauz',
+  'Dianna Kim A. Lazona',
   'Earl Bryan Lepaopao',
 ];
 
@@ -141,10 +141,21 @@ export const CreditsPage: React.FC<CreditsPageProps> = ({ onClose }) => {
                 <p className={creditCopyClass}>To our classmates, friends, and families for their support.</p>
               </section>
 
-              <section className={`${creditCardClass} col-span-2 lg:col-span-1`}>
+              <section className={creditCardClass}>
                 <p className={creditLabelClass}>05 · Notice</p>
                 <h2 className={creditTitleClass}>Copyright</h2>
                 <p className={creditCopyClass}>© 2026 Baycrest Chronicles student team. Third-party assets remain with their respective owners.</p>
+              </section>
+
+              <section className={creditCardClass}>
+                <p className={creditLabelClass}>06 · Scripture · World English Bible</p>
+                <h2 className={creditTitleClass}>Words of Faith</h2>
+                <p className={`${creditCopyClass} italic`}>
+                  “Commit your deeds to Yahweh, and your plans shall succeed.” <span className="not-italic text-[#8edbd0]">— Proverbs 16:3</span>
+                </p>
+                <p className={`${creditCopyClass} italic`}>
+                  “Do all to the glory of God.” <span className="not-italic text-[#8edbd0]">— 1 Corinthians 10:31</span>
+                </p>
               </section>
             </div>
 

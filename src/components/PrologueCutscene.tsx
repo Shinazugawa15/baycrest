@@ -59,7 +59,7 @@ export const PrologueCutscene: React.FC<PrologueCutsceneProps> = ({
     >
       {/* Animated Cinematic Camera Layer */}
       <div className="absolute inset-0 overflow-hidden">
-        <div key={beat.id} className={`w-full h-full ${cameraAnimClass}`}>
+        <div key={beat.id} className={`absolute inset-0 ${cameraAnimClass}`}>
           <SafeImage
             src={bgSrc}
             retrySeed={backgroundRetrySeed}
@@ -67,24 +67,23 @@ export const PrologueCutscene: React.FC<PrologueCutsceneProps> = ({
             className="w-full h-full object-cover"
             fallbackLabel={beat.title}
           />
+          <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-950/50" />
+          {beat.speakerNpcId && (
+            <div data-prologue-sprite-stage="true" className="absolute inset-0 z-[5] pointer-events-none overflow-hidden">
+              <img
+                src={NPC_SPRITES[beat.speakerNpcId]}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="prologue-character-sprite anim-actor-standing"
+                onError={(event) => {
+                  event.currentTarget.hidden = true;
+                }}
+              />
+            </div>
+          )}
         </div>
-        <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-950/50" />
       </div>
-
-      {beat.speakerNpcId && (
-        <div data-prologue-sprite-stage="true" className="absolute inset-0 z-[5] pointer-events-none overflow-hidden">
-          <img
-            src={NPC_SPRITES[beat.speakerNpcId]}
-            alt=""
-            aria-hidden="true"
-            draggable={false}
-            className="prologue-character-sprite anim-actor-standing"
-            onError={(event) => {
-              event.currentTarget.hidden = true;
-            }}
-          />
-        </div>
-      )}
 
       {/* Top Cutscene Bar */}
       <header data-prologue-header="true" className="relative z-10 w-full px-4 sm:px-8 pt-4 sm:pt-6 flex items-center justify-between gap-3">

@@ -417,6 +417,21 @@ export function getVisibleHotspots(
   });
 }
 
+export function canApplyChoiceEffect(
+  state: GameState,
+  effect?: StateEffect
+): { allowed: boolean; reason?: string } {
+  if (
+    state.timeOfDay === 'night' &&
+    effect?.advanceTimeSteps &&
+    effect.advanceTimeSteps > 0 &&
+    !effect.restUntilMorning
+  ) {
+    return { allowed: false, reason: 'The day has ended. Rest at your apartment to continue.' };
+  }
+  return { allowed: true };
+}
+
 export function getLocationEventIndicator(
   locationId: LocationId,
   state: GameState

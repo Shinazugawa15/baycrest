@@ -226,6 +226,7 @@ export interface LocationDefinition {
   openTimes: TimeOfDay[];
   hoursLabel: string;
   hotspots: SceneObjectHotspot[];
+  /** Scene-relative NPC foot anchors. Lower y values represent farther depth and smaller sprites. */
   npcPositions: Array<{ xPercent: number; yPercent: number }>;
 }
 

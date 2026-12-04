@@ -10,8 +10,8 @@ The player chooses a Baycrest district from a point-and-click map, then explores
 2. Selecting an unlocked destination opens its location scene. The map provides the return route between scenes.
 3. Time advances through morning, afternoon, evening, and night when an activity or dialogue effect advances it. Night stays active until the player sleeps.
 4. Sleeping advances one day, restores energy to its maximum, resets the daily conversation flags, selects the next weather/event, and adds passive business income.
-5. Weather is sunny, cloudy, or rainy. Character routines are selected by time and can also depend on weekday/weekend and weather.
-6. A daily world event points the player toward one of five locations/opportunities.
+5. Weather is sunny, cloudy, or rainy. On a time-period change, there is a 70% chance it shifts to one of the other two states; otherwise it stays the same. Character routines are selected by time and can also depend on weekday/weekend and weather.
+6. One of five world events is active each day. Events follow a deterministic five-day rotation and point the player toward a location/opportunity; the event changes when the player sleeps into the next day.
 
 ## Numbers
 
@@ -20,7 +20,7 @@ The player chooses a Baycrest district from a point-and-click map, then explores
 | Locations | 10 total; 7 initially unlocked | districts | Whether the three unlocks arrive at a satisfying pace. |
 | Time periods | 4 | periods per day | Whether activities create meaningful time choices. |
 | Weather states | 3 | states | Whether scene changes remain readable and varied. |
-| World events | 5 | events in rotation | Whether events make players visit a wider set of locations. |
+| World events | 5 | events in a deterministic daily rotation | Whether events make players visit a wider set of locations. |
 
 ## Locations
 

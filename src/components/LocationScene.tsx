@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BedDouble,
   Briefcase,
@@ -43,6 +43,44 @@ interface LocationSceneProps {
   onInteractObject: (hotspot: SceneObjectHotspot) => void;
   backgroundReloadKey: number;
   backgroundRetrySeed: number;
+}
+
+const SCENE_ART_WIDTH = 1376;
+const SCENE_ART_HEIGHT = 768;
+
+function mapArtPointToViewport(
+  point: { xPercent: number; yPercent: number },
+  viewport: { width: number; height: number }
+) {
+  if (viewport.width <= 0 || viewport.height <= 0) return point;
+
+  const scale = Math.max(
+    viewport.width / SCENE_ART_WIDTH,
+    viewport.height / SCENE_ART_HEIGHT
+  );
+  const renderedWidth = SCENE_ART_WIDTH * scale;
+  const renderedHeight = SCENE_ART_HEIGHT * scale;
+  const cropX = (renderedWidth - viewport.width) / 2;
+  const cropY = (renderedHeight - viewport.height) / 2;
+
+  return {
+    xPercent: ((point.xPercent / 100 * renderedWidth - cropX) / viewport.width) * 100,
+    yPercent: ((point.yPercent / 100 * renderedHeight - cropY) / viewport.height) * 100,
+  };
+}
+
+function distributeNpcAnchors(
+  anchors: Array<{ xPercent: number; yPercent: number }>,
+  npcCount: number
+) {
+  if (npcCount <= 0) return [];
+  if (anchors.length <= npcCount) return anchors.slice(0, npcCount);
+  if (npcCount === 1) return [anchors[Math.floor((anchors.length - 1) / 2)]];
+
+  return Array.from({ length: npcCount }, (_, index) => {
+    const anchorIndex = Math.round(index * (anchors.length - 1) / (npcCount - 1));
+    return anchors[anchorIndex];
+  });
 }
 
 function getHotspotIcon(icon: SceneObjectHotspot['icon']) {
@@ -97,6 +135,8 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
   backgroundReloadKey,
   backgroundRetrySeed,
 }) => {
+  const artLayerRef = useRef<HTMLDivElement | null>(null);
+  const [sceneViewport, setSceneViewport] = useState({ width: 0, height: 0 });
   const location = LOCATIONS[state.currentLocation];
   const npcsHere = getNpcsAtLocation(state.currentLocation, state);
   const visibleNpcIds = activeSpeakerNpcId && !npcsHere.includes(activeSpeakerNpcId)
@@ -114,6 +154,24 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
   const worldEvent = WORLD_EVENTS.find(
     (e) => e.id === state.activeWorldEventId && e.locationId === state.currentLocation
   );
+  const npcAnchors = distributeNpcAnchors(location.npcPositions, visibleNpcIds.length);
+
+  useEffect(() => {
+    const element = artLayerRef.current;
+    if (!element || typeof ResizeObserver === 'undefined') return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      setSceneViewport((current) =>
+        current.width === width && current.height === height
+          ? current
+          : { width, height }
+      );
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [state.currentLocation]);
 
   return (
     <section
@@ -167,8 +225,8 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
         data-scene-weather={weather}
         className="relative w-full h-full min-h-0 min-w-0 max-lg:portrait:h-auto max-lg:portrait:aspect-[16/10] max-lg:portrait:max-h-[44dvh] overflow-hidden bg-slate-950 grid place-items-center"
       >
-        <div className="relative w-full h-full max-w-[1600px] overflow-hidden">
-          <div key={state.currentLocation} className="w-full h-full anim-cam-establishing">
+        <div ref={artLayerRef} className="location-scene-art-layer relative w-full h-full max-w-[1600px] overflow-hidden">
+          <div key={state.currentLocation} className="w-full h-full">
             <SafeImage
               src={bgSrc}
               isBackground
@@ -234,6 +292,7 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
             const Icon = getHotspotIcon(spot.icon);
             const isImportant =
               spot.importantFlag !== undefined && !state.flags[spot.importantFlag];
+            const screenPoint = mapArtPointToViewport(spot, sceneViewport);
 
             return (
               <button
@@ -242,10 +301,11 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
                 onClick={() => onInteractObject(spot)}
                 aria-label={`${spot.label}: ${spot.sublabel}`}
                 style={{
-                  left: `clamp(8%, ${spot.xPercent}%, 92%)`,
-                  top: `clamp(12%, ${spot.yPercent}%, 86%)`,
+                  left: `clamp(8%, ${screenPoint.xPercent}%, 92%)`,
+                  top: `clamp(12%, ${screenPoint.yPercent}%, 86%)`,
+                  zIndex: 100 + Math.round(screenPoint.yPercent),
                 }}
-                className="group absolute -translate-x-1/2 -translate-y-1/2 z-10 min-h-[48px] min-w-[48px] flex flex-col items-center cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+                className="group absolute -translate-x-1/2 -translate-y-1/2 min-h-[48px] min-w-[48px] flex flex-col items-center cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
               >
                 <div className="relative flex items-center justify-center">
                   {isImportant && (
@@ -275,11 +335,15 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
           {visibleNpcIds.map((npcId, index) => {
             const npc = NPCS[npcId];
             const routine = resolveNpcRoutine(npcId, state);
-            const fallbackSlot = {
-              xPercent: 18 + ((index * 22) % 66),
-              yPercent: 68,
+            const artPoint = npcAnchors[index] ?? {
+              xPercent: 20 + index * 12,
+              yPercent: 78,
             };
-            const pos = location.npcPositions[index] ?? fallbackSlot;
+            const pos = mapArtPointToViewport(artPoint, sceneViewport);
+            const depthScale = Math.min(
+              1.08,
+              Math.max(0.72, 0.72 + ((artPoint.yPercent - 58) / 30) * 0.36)
+            );
             const hasHook =
               (npcId === 'maya' && !state.flags['maya_pitch_helped']) ||
               (npcId === 'chloe' && !state.flags['boardwalk_unlocked']) ||
@@ -299,6 +363,7 @@ export const LocationScene: React.FC<LocationSceneProps> = ({
                 isDialogueOpen={Boolean(activeSpeakerNpcId)}
                 xPercent={pos.xPercent}
                 yPercent={pos.yPercent}
+                depthScale={depthScale}
                 onTalk={() => onTalkToNpc(npcId)}
               />
             );

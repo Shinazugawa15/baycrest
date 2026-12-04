@@ -1,13 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { useModalFocus } from './useModalFocus';
 import {
   ArrowLeft,
   Award,
   BarChart3,
-  BookMarked,
   BookOpen,
   Briefcase,
   CheckCircle2,
-  ChevronRight,
   Clock,
   Compass,
   Cookie,
@@ -41,7 +40,6 @@ import {
   evaluateCookieJar,
   evaluateGoals,
   FAQ_ENTRIES,
-  GUIDE_CATEGORIES,
   GUIDE_NAV_ITEMS,
   GuideSectionId,
   ITEM_CATALOG,
@@ -97,28 +95,37 @@ function getGuideItemIcon(id: GuideSectionId) {
   }
 }
 
+const GUIDE_PAGE_SIZE: Partial<Record<GuideSectionId, number>> = {
+  getting_started: 1,
+  walkthrough: 1,
+  goal_tracker: 2,
+  jobs: 2,
+  faq: 1,
+  characters: 1,
+  locations: 1,
+  minigames: 1,
+  items: 2,
+  achievements: 2,
+  cookie_jar: 1,
+  easter_eggs: 1,
+};
+
+function pageSlice<T>(items: T[], page: number, pageSize: number): T[] {
+  const start = page * pageSize;
+  return items.slice(start, start + pageSize);
+}
+
 export const GameGuideModal: React.FC<GameGuideModalProps> = ({
   state,
   initialSection = null,
   onClose,
 }) => {
+  const dialogRef = useModalFocus<HTMLDivElement>();
   const [selectedSection, setSelectedSection] = useState<GuideSectionId | null>(
     initialSection
   );
+  const [sectionPage, setSectionPage] = useState(0);
   const [guideDark, setGuideDark] = useState(false);
-  const mobileTabRefs = useRef<Partial<Record<GuideSectionId, HTMLButtonElement | null>>>({});
-
-  useEffect(() => {
-    if (!selectedSection) return;
-    const activeTab = mobileTabRefs.current[selectedSection];
-    if (activeTab && typeof activeTab.scrollIntoView === 'function') {
-      activeTab.scrollIntoView({
-        inline: 'center',
-        block: 'nearest',
-        behavior: 'smooth',
-      });
-    }
-  }, [selectedSection]);
 
   const gameplayItems = GUIDE_NAV_ITEMS.filter((i) => i.category === 'gameplay');
   const contentItems = GUIDE_NAV_ITEMS.filter((i) => i.category === 'content');
@@ -134,6 +141,39 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
   const achievements = evaluateAchievements(state);
   const cookieJar = evaluateCookieJar(state);
 
+  const getSectionPageCount = (sectionId: GuideSectionId): number => {
+    const pageSize = GUIDE_PAGE_SIZE[sectionId] ?? 1;
+    const count = {
+      getting_started: 4,
+      walkthrough: QUEST_DEFINITIONS.length,
+      stats_tracker: 2,
+      goal_tracker: goals.length,
+      jobs: Math.max(JOB_GUIDE_LIST.length, BUSINESS_DEFINITIONS.length),
+      faq: FAQ_ENTRIES.length,
+      characters: NPC_LIST.length,
+      locations: LOCATION_LIST.length,
+      minigames: MINIGAME_ACTIVITIES.length,
+      items: ITEM_CATALOG.length,
+      achievements: achievements.length,
+      cookie_jar: cookieJar.length,
+      easter_eggs: EASTER_EGGS.length,
+    }[sectionId];
+    return Math.max(1, Math.ceil(count / pageSize));
+  };
+
+  const selectSection = (sectionId: GuideSectionId) => {
+    setSectionPage(0);
+    setSelectedSection(sectionId);
+  };
+
+  const changeSectionPage = (delta: number) => {
+    if (!selectedSection) return;
+    setSectionPage((current) => Math.max(
+      0,
+      Math.min(getSectionPageCount(selectedSection) - 1, current + delta)
+    ));
+  };
+
   const renderSectionContent = (sectionId: GuideSectionId) => {
     switch (sectionId) {
       case 'getting_started':
@@ -148,8 +188,8 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {[
+            <div className="grid grid-cols-1 gap-4">
+              {pageSlice([
                 {
                   title: '01. Point-and-Click Exploration',
                   body: 'Select any unlocked pin on the Baycrest map (or district list on mobile) to enter its 2D scene. Tap characters to speak with them and tap highlighted objects for jobs, items, or rest.',
@@ -164,9 +204,9 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
                 },
                 {
                   title: '04. Multi-Slot Saving',
-                  body: 'Open your Smartphone anytime to save across three manual slots or resume from Autosave. Progress is preserved across desktop and mobile browser sessions.',
+                  body: 'Open your Smartphone anytime to save across three manual slots or resume from Autosave. Saves stay in this browser on this device and do not sync between devices.',
                 },
-              ].map((card) => (
+              ], sectionPage, 1).map((card) => (
                 <div
                   key={card.title}
                   className="p-4 rounded-xl bg-[#F3EFE6] dark:bg-[#132238] border border-[#E2D8C8] dark:border-[#243856]"
@@ -196,7 +236,8 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
             </div>
 
             <div className="divide-y divide-[#E5DCCD] dark:divide-[#243856] border border-[#E2D8C8] dark:border-[#243856] rounded-xl bg-[#F3EFE6] dark:bg-[#132238]">
-              {QUEST_DEFINITIONS.map((q, index) => {
+              {pageSlice(QUEST_DEFINITIONS, sectionPage, 1).map((q, pageIndex) => {
+                const index = sectionPage + pageIndex;
                 const status = state.quests[q.id] ?? 'available';
                 const done = status === 'completed';
                 const active = status === 'active';
@@ -255,7 +296,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
+              {pageSlice([
                 { label: 'Cash on Hand', value: `$${state.stats.money}` },
                 { label: 'Net Worth', value: `$${netWorth}` },
                 { label: 'Passive Income', value: `+$${passiveIncome}/day` },
@@ -264,7 +305,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
                 { label: 'Reputation', value: `${state.stats.reputation}` },
                 { label: 'Experience', value: `${state.stats.xp} XP` },
                 { label: 'Districts Visited', value: `${state.visitedLocations.length}/${LOCATION_LIST.length}` },
-              ].map((stat) => (
+              ], sectionPage, 4).map((stat) => (
                 <div
                   key={stat.label}
                   className="p-3.5 rounded-xl bg-[#F3EFE6] dark:bg-[#132238] border border-[#E2D8C8] dark:border-[#243856]"
@@ -279,7 +320,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
               ))}
             </div>
 
-            <div className="p-4 rounded-xl bg-[#F3EFE6] dark:bg-[#132238] border border-[#E2D8C8] dark:border-[#243856]">
+            {sectionPage === 1 && <div className="p-4 rounded-xl bg-[#F3EFE6] dark:bg-[#132238] border border-[#E2D8C8] dark:border-[#243856]">
               <h4 className="font-display font-semibold text-sm text-[#10213A] dark:text-[#F6F0E6] mb-3">
                 Core Personal Attributes
               </h4>
@@ -303,7 +344,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
                   </div>
                 </div>
               </div>
-            </div>
+            </div>}
           </div>
         );
 
@@ -326,7 +367,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
             </div>
 
             <div className="divide-y divide-[#E5DCCD] dark:divide-[#243856] border border-[#E2D8C8] dark:border-[#243856] rounded-xl bg-[#F3EFE6] dark:bg-[#132238]">
-              {goals.map((g) => (
+              {pageSlice(goals, sectionPage, 2).map((g) => (
                 <div
                   key={g.id}
                   className="p-4 flex items-start justify-between gap-4"
@@ -380,7 +421,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
                 Active Work Shifts
               </h4>
               <div className="divide-y divide-[#E5DCCD] dark:divide-[#243856] border border-[#E2D8C8] dark:border-[#243856] rounded-xl bg-[#F3EFE6] dark:bg-[#132238]">
-                {JOB_GUIDE_LIST.map((job) => {
+                {pageSlice(JOB_GUIDE_LIST, sectionPage, 2).map((job) => {
                   const unlocked = isLocationUnlocked(job.locationId, state);
                   const locName = LOCATIONS[job.locationId].name;
                   return (
@@ -417,7 +458,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
                 Passive Income Ventures (Smartphone → Ventures)
               </h4>
               <div className="divide-y divide-[#E5DCCD] dark:divide-[#243856] border border-[#E2D8C8] dark:border-[#243856] rounded-xl bg-[#F3EFE6] dark:bg-[#132238]">
-                {BUSINESS_DEFINITIONS.map((biz) => {
+                {pageSlice(BUSINESS_DEFINITIONS, sectionPage, 2).map((biz) => {
                   const tier = state.businesses[biz.id] ?? 0;
                   return (
                     <div
@@ -456,7 +497,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
               </p>
             </div>
             <div className="space-y-3">
-              {FAQ_ENTRIES.map((entry) => (
+              {pageSlice(FAQ_ENTRIES, sectionPage, 1).map((entry) => (
                 <div
                   key={entry.q}
                   className="p-4 rounded-xl bg-[#F3EFE6] dark:bg-[#132238] border border-[#E2D8C8] dark:border-[#243856]"
@@ -485,7 +526,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
               </p>
             </div>
             <div className="divide-y divide-[#D8CDBE] dark:divide-[#2D4468]">
-              {NPC_LIST.map((npc) => {
+              {pageSlice(NPC_LIST, sectionPage, 1).map((npc) => {
                 const rel = state.relationships[npc.id];
                 const routine = resolveNpcRoutine(npc.id, state);
                 const locLabel = routine.location
@@ -528,8 +569,8 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
                 Directory of every neighborhood, operating hours window, and unlock condition.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-              {LOCATION_LIST.map((loc) => {
+            <div className="grid grid-cols-1 gap-3.5">
+              {pageSlice(LOCATION_LIST, sectionPage, 1).map((loc) => {
                 const unlocked = isLocationUnlocked(loc.id, state);
                 const openNow = isLocationOpen(loc.id, state.timeOfDay);
                 return (
@@ -586,8 +627,8 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
                 Point-and-click scene activities designed to grow your attributes, reputation, and capital.
               </p>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {MINIGAME_ACTIVITIES.map((act) => (
+            <div className="grid grid-cols-1 gap-3.5">
+              {pageSlice(MINIGAME_ACTIVITIES, sectionPage, 1).map((act) => (
                 <div
                   key={act.id}
                   className="p-4 rounded-xl bg-[#F3EFE6] dark:bg-[#132238] border border-[#E2D8C8] dark:border-[#243856]"
@@ -622,7 +663,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
               </p>
             </div>
             <div className="divide-y divide-[#E5DCCD] dark:divide-[#243856] border border-[#E2D8C8] dark:border-[#243856] rounded-xl bg-[#F3EFE6] dark:bg-[#132238]">
-              {ITEM_CATALOG.map((item) => {
+              {pageSlice(ITEM_CATALOG, sectionPage, 2).map((item) => {
                 const owned = state.inventory.includes(item.name);
                 return (
                   <div
@@ -675,7 +716,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {achievements.map((ach) => (
+              {pageSlice(achievements, sectionPage, 2).map((ach) => (
                 <div
                   key={ach.id}
                   className="p-4 rounded-xl bg-[#F3EFE6] dark:bg-[#132238] border border-[#E2D8C8] dark:border-[#243856] flex items-start justify-between gap-3"
@@ -731,7 +772,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
             </div>
 
             <div className="divide-y divide-[#E5DCCD] dark:divide-[#243856] border border-[#E2D8C8] dark:border-[#243856] rounded-xl bg-[#F3EFE6] dark:bg-[#132238]">
-              {cookieJar.map((item) => (
+              {pageSlice(cookieJar, sectionPage, 1).map((item) => (
                 <div
                   key={item.id}
                   className="p-4 flex items-start justify-between gap-3"
@@ -777,7 +818,7 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
               </p>
             </div>
             <div className="space-y-3">
-              {EASTER_EGGS.map((egg) => (
+                {pageSlice(EASTER_EGGS, sectionPage, 1).map((egg) => (
                 <div
                   key={egg.id}
                   className="p-4 rounded-xl bg-[#F3EFE6] dark:bg-[#132238] border border-[#E2D8C8] dark:border-[#243856]"
@@ -807,15 +848,15 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
       data-guide-theme={guideDark ? 'dark' : 'light'}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-label="Game Guide and Content Encyclopedia"
-        style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))', paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.5rem, env(safe-area-inset-left))', paddingRight: 'max(0.5rem, env(safe-area-inset-right))' }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-2.5 sm:p-6 overscroll-contain"
+        className="fixed inset-0 z-50 flex h-dvh w-full flex-col overflow-hidden bg-[#FAF7F2] text-[#10213A] dark:bg-[#0B1524] dark:text-[#F6F0E6] overscroll-contain"
       >
-        <div className="w-full max-w-5xl max-h-[92dvh] rounded-2xl shadow-2xl border border-[#DFD5C5] dark:border-[#243856] bg-[#FAF7F2] dark:bg-[#0B1524] text-[#10213A] dark:text-[#F6F0E6] flex flex-col overflow-hidden transition-colors duration-200">
+        <div className="flex h-full min-h-0 w-full max-w-none flex-col overflow-hidden bg-[#FAF7F2] dark:bg-[#0B1524] transition-colors duration-200">
           {/* Editorial Top Header */}
-          <header className="px-4 sm:px-7 py-4 border-b border-[#E5DCCD] dark:border-[#1E314D] bg-[#F3EFE6] dark:bg-[#0F1C30] flex items-center justify-between gap-4 shrink-0">
+          <header style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }} className="px-3 sm:px-7 py-2 sm:py-4 border-b border-[#E5DCCD] dark:border-[#1E314D] bg-[#F3EFE6] dark:bg-[#0F1C30] flex items-center justify-between gap-3 shrink-0">
             <div className="flex items-center gap-3 min-w-0">
               {selectedSection ? (
                 <button
@@ -877,190 +918,42 @@ export const GameGuideModal: React.FC<GameGuideModalProps> = ({
             </div>
           </header>
 
-          {/* Body: Two-Column Index OR Editorial Reader */}
           {!selectedSection ? (
-            <div className="flex-1 overflow-y-auto p-4 sm:p-7 anim-guide-in">
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* GAMEPLAY PANEL */}
-                {(() => {
-                  const cat = GUIDE_CATEGORIES[0];
+            <nav style={{ paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))', paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }} className="flex-1 min-h-0 overflow-hidden p-3 sm:p-5 anim-guide-in" aria-label="Game guide topics">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 content-start">
+                <h3 className="col-span-full text-[10px] font-bold tracking-widest text-[#64748B] dark:text-[#94A3B8]">GAMEPLAY</h3>
+                {gameplayItems.map((item) => {
+                  const Icon = getGuideItemIcon(item.id);
                   return (
-                    <section
-                      aria-label="GAMEPLAY"
-                      className="rounded-2xl bg-[#F3EFE6] dark:bg-[#0F1C30] border border-[#E2D8C8] dark:border-[#243856] p-5 sm:p-6 flex flex-col"
-                    >
-                      <div className="flex items-start gap-3 pb-4 border-b border-[#E2D8C8] dark:border-[#243856]">
-                        <div className="w-10 h-10 rounded-xl bg-[#FAF7F2] dark:bg-[#162742] border border-[#D8CDBE] dark:border-[#2A4166] text-[#295978] dark:text-[#D9AD5B] flex items-center justify-center shrink-0">
-                          <Compass className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h3 className="font-display font-bold text-base tracking-wide text-[#10213A] dark:text-[#F6F0E6]">
-                            {cat.heading}
-                          </h3>
-                          <p className="text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
-                            {cat.description}
-                          </p>
-                        </div>
-                      </div>
-
-                      <nav aria-label="Gameplay guide links" className="mt-4 space-y-2">
-                        {gameplayItems.map((item) => {
-                          const Icon = getGuideItemIcon(item.id);
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => setSelectedSection(item.id)}
-                              className="group w-full min-h-[54px] px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#132238] hover:bg-[#E8EFF4] dark:hover:bg-[#1B2F4D] border border-[#E5DCCD] dark:border-[#223654] hover:border-[#295978]/40 dark:hover:border-[#D9AD5B]/50 text-left flex items-center justify-between gap-3 transition-colors duration-150 cursor-pointer"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className="w-8 h-8 rounded-lg bg-[#F3EFE6] dark:bg-[#0F1C30] text-[#295978] dark:text-[#D9AD5B] flex items-center justify-center shrink-0 transition-colors">
-                                  <Icon className="w-4 h-4" />
-                                </span>
-                                <div className="min-w-0">
-                                  <div className="font-display font-semibold text-sm text-[#10213A] dark:text-[#F6F0E6] truncate">
-                                    {item.label}
-                                  </div>
-                                  <div className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
-                                    {item.subtitle}
-                                  </div>
-                                </div>
-                              </div>
-                              <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#295978] dark:group-hover:text-[#D9AD5B] shrink-0 transition-colors" />
-                            </button>
-                          );
-                        })}
-                      </nav>
-                    </section>
+                    <button key={item.id} type="button" onClick={() => selectSection(item.id)} className="min-h-10 px-2 rounded-lg bg-[#FAF7F2] dark:bg-[#132238] border border-[#E5DCCD] dark:border-[#223654] text-left flex items-center gap-2 hover:bg-[#E8EFF4] dark:hover:bg-[#1B2F4D]">
+                      <Icon className="w-4 h-4 shrink-0 text-[#295978] dark:text-[#D9AD5B]" />
+                      <span className="text-[11px] sm:text-xs font-semibold truncate">{item.label}</span>
+                    </button>
                   );
-                })()}
-
-                {/* CONTENT PANEL */}
-                {(() => {
-                  const cat = GUIDE_CATEGORIES[1];
+                })}
+                <h3 className="col-span-full mt-1 text-[10px] font-bold tracking-widest text-[#64748B] dark:text-[#94A3B8]">CONTENT</h3>
+                {contentItems.map((item) => {
+                  const Icon = getGuideItemIcon(item.id);
                   return (
-                    <section
-                      aria-label="CONTENT"
-                      className="rounded-2xl bg-[#F3EFE6] dark:bg-[#0F1C30] border border-[#E2D8C8] dark:border-[#243856] p-5 sm:p-6 flex flex-col"
-                    >
-                      <div className="flex items-start gap-3 pb-4 border-b border-[#E2D8C8] dark:border-[#243856]">
-                        <div className="w-10 h-10 rounded-xl bg-[#FAF7F2] dark:bg-[#162742] border border-[#D8CDBE] dark:border-[#2A4166] text-[#B6862C] dark:text-[#D9AD5B] flex items-center justify-center shrink-0">
-                          <BookMarked className="w-5 h-5" />
-                        </div>
-                        <div>
-                          <h3 className="font-display font-bold text-base tracking-wide text-[#10213A] dark:text-[#F6F0E6]">
-                            {cat.heading}
-                          </h3>
-                          <p className="text-xs sm:text-sm text-[#475569] dark:text-[#94A3B8] mt-1 leading-relaxed">
-                            {cat.description}
-                          </p>
-                        </div>
-                      </div>
-
-                      <nav aria-label="Content guide links" className="mt-4 space-y-2">
-                        {contentItems.map((item) => {
-                          const Icon = getGuideItemIcon(item.id);
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => setSelectedSection(item.id)}
-                              className="group w-full min-h-[54px] px-3.5 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#132238] hover:bg-[#E8EFF4] dark:hover:bg-[#1B2F4D] border border-[#E5DCCD] dark:border-[#223654] hover:border-[#295978]/40 dark:hover:border-[#D9AD5B]/50 text-left flex items-center justify-between gap-3 transition-colors duration-150 cursor-pointer"
-                            >
-                              <div className="flex items-center gap-3 min-w-0">
-                                <span className="w-8 h-8 rounded-lg bg-[#F3EFE6] dark:bg-[#0F1C30] text-[#295978] dark:text-[#D9AD5B] flex items-center justify-center shrink-0 transition-colors">
-                                  <Icon className="w-4 h-4" />
-                                </span>
-                                <div className="min-w-0">
-                                  <div className="font-display font-semibold text-sm text-[#10213A] dark:text-[#F6F0E6] truncate">
-                                    {item.label}
-                                  </div>
-                                  <div className="text-xs text-[#64748B] dark:text-[#94A3B8] truncate">
-                                    {item.subtitle}
-                                  </div>
-                                </div>
-                              </div>
-                              <ChevronRight className="w-4 h-4 text-[#94A3B8] group-hover:text-[#295978] dark:group-hover:text-[#D9AD5B] shrink-0 transition-colors" />
-                            </button>
-                          );
-                        })}
-                      </nav>
-                    </section>
-                  );
-                })()}
-              </div>
-            </div>
-          ) : (
-            <div className="flex-1 overflow-hidden flex flex-col lg:flex-row">
-              {/* Mobile Quick Topic Switcher */}
-              <div className="lg:hidden px-3 py-2 border-b border-[#E5DCCD] dark:border-[#1E314D] bg-[#F3EFE6] dark:bg-[#0F1C30] flex items-center gap-1.5 overflow-x-auto shrink-0">
-                {GUIDE_NAV_ITEMS.map((item) => {
-                  const active = selectedSection === item.id;
-                  return (
-                    <button
-                      key={`mob-${item.id}`}
-                      ref={(el) => {
-                        mobileTabRefs.current[item.id] = el;
-                      }}
-                      type="button"
-                      onClick={() => setSelectedSection(item.id)}
-                      aria-current={active ? 'page' : undefined}
-                      className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#10213A] dark:bg-[#D9AD5B] text-[#FAF7F2] dark:text-[#0B1524]'
-                          : 'bg-[#FAF7F2] dark:bg-[#162742] text-[#334155] dark:text-[#CBD5E1] border border-[#E2D8C8] dark:border-[#243856]'
-                      }`}
-                    >
-                      {item.label}
+                    <button key={item.id} type="button" onClick={() => selectSection(item.id)} className="min-h-10 px-2 rounded-lg bg-[#FAF7F2] dark:bg-[#132238] border border-[#E5DCCD] dark:border-[#223654] text-left flex items-center gap-2 hover:bg-[#E8EFF4] dark:hover:bg-[#1B2F4D]">
+                      <Icon className="w-4 h-4 shrink-0 text-[#B6862C] dark:text-[#D9AD5B]" />
+                      <span className="text-[11px] sm:text-xs font-semibold truncate">{item.label}</span>
                     </button>
                   );
                 })}
               </div>
-
-              {/* Desktop Sidebar Navigation Rail */}
-              <aside className="hidden lg:block w-68 border-r border-[#E5DCCD] dark:border-[#1E314D] bg-[#F3EFE6] dark:bg-[#0F1C30] overflow-y-auto p-4 space-y-5 shrink-0">
-                {[
-                  { label: 'GAMEPLAY', items: gameplayItems },
-                  { label: 'CONTENT', items: contentItems },
-                ].map((group) => (
-                  <div key={group.label} className="space-y-1.5">
-                    <div className="px-2 text-[11px] font-bold tracking-widest text-[#64748B] dark:text-[#94A3B8]">
-                      {group.label}
-                    </div>
-                    {group.items.map((item) => {
-                      const Icon = getGuideItemIcon(item.id);
-                      const active = selectedSection === item.id;
-                      return (
-                        <button
-                          key={`rail-${item.id}`}
-                          type="button"
-                          onClick={() => setSelectedSection(item.id)}
-                          aria-current={active ? 'page' : undefined}
-                          className={`w-full min-h-[44px] px-3 py-2 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 transition-colors duration-150 cursor-pointer ${
-                            active
-                              ? 'bg-[#10213A] dark:bg-[#D9AD5B] text-[#FAF7F2] dark:text-[#0B1524]'
-                              : 'text-[#334155] dark:text-[#CBD5E1] hover:bg-[#E8EFF4] dark:hover:bg-[#1B2F4D]'
-                          }`}
-                        >
-                          <span className="flex items-center gap-2.5 truncate">
-                            <Icon className="w-4 h-4 shrink-0" />
-                            <span className="truncate">{item.label}</span>
-                          </span>
-                          <ChevronRight className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                ))}
-              </aside>
-
-              {/* Main Reader Canvas */}
-              <article
-                key={selectedSection}
-                className="flex-1 overflow-y-auto p-4 sm:p-7 anim-guide-in"
-              >
+            </nav>
+          ) : (
+            <div className="flex-1 min-h-0 overflow-hidden flex flex-col">
+              <article style={{ paddingLeft: 'max(0.5rem, env(safe-area-inset-left))', paddingRight: 'max(0.5rem, env(safe-area-inset-right))' }} key={`${selectedSection}-${sectionPage}`} className="game-guide-reader flex-1 min-h-0 overflow-hidden p-2 sm:p-5 anim-guide-in">
                 {renderSectionContent(selectedSection)}
               </article>
+
+              <footer style={{ paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))', paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }} className="shrink-0 px-3 py-2 border-t border-[#E5DCCD] dark:border-[#1E314D] bg-[#F3EFE6] dark:bg-[#0F1C30] flex items-center justify-between gap-3">
+                <button type="button" onClick={() => changeSectionPage(-1)} disabled={sectionPage === 0} className="min-h-10 px-3 rounded-lg border border-[#D8CDBE] dark:border-[#2A4166] text-xs font-semibold disabled:opacity-40">Previous</button>
+                <span className="text-xs font-mono-tabular text-[#64748B] dark:text-[#94A3B8]">Page {sectionPage + 1} of {getSectionPageCount(selectedSection)}</span>
+                <button type="button" onClick={() => changeSectionPage(1)} disabled={sectionPage + 1 >= getSectionPageCount(selectedSection)} className="min-h-10 px-3 rounded-lg border border-[#D8CDBE] dark:border-[#2A4166] text-xs font-semibold disabled:opacity-40">Next</button>
+              </footer>
             </div>
           )}
         </div>

@@ -4,7 +4,7 @@ import {
   SaveSlotId,
   SaveSlotSummary,
 } from './types';
-import { LOCATIONS } from './worldData';
+import { LOCATION_LIST, LOCATIONS, NPC_LIST } from './worldData';
 import {
   calculateNetWorth,
   calculateProgressPercent,
@@ -32,6 +32,58 @@ export const ALL_SAVE_SLOTS: SaveSlotId[] = ['autosave', 'slot_1', 'slot_2', 'sl
 
 function getSlotKey(slotId: SaveSlotId): string {
   return `${SAVE_PREFIX}${slotId}`;
+}
+
+const TIME_OF_DAY_VALUES = ['morning', 'afternoon', 'evening', 'night'];
+const SCREEN_VALUES = ['title', 'prologue', 'map', 'scene'];
+const WEATHER_VALUES = ['sunny', 'cloudy', 'rainy', 'rain', 'breezy', 'overcast'];
+const QUEST_VALUES = ['locked', 'available', 'active', 'completed'];
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isValidGameState(value: unknown): value is GameState {
+  if (!isObject(value) || !isObject(value.stats) || !isObject(value.relationships)) return false;
+  const state = value;
+  const stats = state.stats as Record<string, unknown>;
+  const relationships = state.relationships as Record<string, unknown>;
+  const statKeys = ['money', 'energy', 'maxEnergy', 'reputation', 'charm', 'fitness', 'intellect', 'xp', 'level'];
+  if (!statKeys.every((key) => isFiniteNumber(stats[key]) && (stats[key] as number) >= 0)) return false;
+  if ((stats.energy as number) > (stats.maxEnergy as number) || (stats.level as number) < 1) return false;
+  if (!Number.isInteger(state.day) || (state.day as number) < 1) return false;
+  if (!TIME_OF_DAY_VALUES.includes(String(state.timeOfDay))) return false;
+  if (!SCREEN_VALUES.includes(String(state.currentScreen))) return false;
+  if (!LOCATION_LIST.some((location) => location.id === state.currentLocation)) return false;
+  if (!WEATHER_VALUES.includes(String(state.weather))) return false;
+  if (!Array.isArray(state.unlockedLocations) || !state.unlockedLocations.every((id) => LOCATION_LIST.some((loc) => loc.id === id))) return false;
+  if (!Array.isArray(state.visitedLocations) || !state.visitedLocations.every((id) => LOCATION_LIST.some((loc) => loc.id === id))) return false;
+  if (!Array.isArray(state.inventory) || !state.inventory.every((item) => typeof item === 'string')) return false;
+  if (!Array.isArray(state.recentLog) || !state.recentLog.every((line) => typeof line === 'string')) return false;
+  if (!isObject(state.businesses) || !Object.values(state.businesses).every((level) => Number.isInteger(level) && (level as number) >= 0)) return false;
+  if (!isObject(state.flags) || !Object.values(state.flags).every((flag) => typeof flag === 'boolean')) return false;
+  if (!isObject(state.quests) || !Object.values(state.quests).every((status) => QUEST_VALUES.includes(String(status)))) return false;
+  if (state.prologueOrigin !== null && !['media', 'hospitality', 'venture'].includes(String(state.prologueOrigin))) return false;
+  if (state.activeWorldEventId !== null && typeof state.activeWorldEventId !== 'string') return false;
+
+  return NPC_LIST.every(({ id }) => {
+    const relation = relationships[id];
+    if (!isObject(relation)) return false;
+    return (
+      isFiniteNumber(relation.affection) &&
+      isFiniteNumber(relation.trust) &&
+      typeof relation.met === 'boolean' &&
+      typeof relation.talkedToday === 'boolean' &&
+      Number.isInteger(relation.conversationCount) &&
+      Number.isInteger(relation.lastMetDay) &&
+      Array.isArray(relation.memories) &&
+      relation.memories.every((memory) => typeof memory === 'string')
+    );
+  });
 }
 
 export function getBrowserStorage(): StorageAdapter | null {
@@ -89,15 +141,24 @@ export function loadFromSlot(
   try {
     const raw = storage.getItem(getSlotKey(slotId));
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SavedGameRecord;
-    if (!parsed || !parsed.state || !parsed.state.stats || !parsed.state.relationships) {
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      !isObject(parsed) ||
+      parsed.version !== 2 ||
+      parsed.slotId !== slotId ||
+      typeof parsed.savedAtIso !== 'string' ||
+      Number.isNaN(Date.parse(parsed.savedAtIso)) ||
+      typeof parsed.reason !== 'string' ||
+      !isValidGameState(parsed.state)
+    ) {
       return null;
     }
+    const record = parsed as unknown as SavedGameRecord;
     return {
-      ...parsed,
+      ...record,
       state: {
-        ...parsed.state,
-        weather: normalizeWeather(parsed.state.weather),
+        ...record.state,
+        weather: normalizeWeather(record.state.weather),
       },
     };
   } catch {

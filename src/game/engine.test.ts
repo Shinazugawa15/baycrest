@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   advanceTimeState,
+  canApplyChoiceEffect,
   applyPrologueOrigin,
   applyStateEffect,
   calculateDailyPassiveIncome,
@@ -11,6 +12,7 @@ import {
   cycleWeatherForTimeStep,
   getLocationEventIndicator,
   getLocationWeatherDialogueContext,
+  getVisibleHotspots,
   getNpcLocation,
   getNpcsAtLocation,
   getWeekdayForDay,
@@ -207,6 +209,37 @@ test('save and load system preserves multi-slot playthroughs and metadata', () =
   assert.equal(hasExistingSave(storage, 'slot_1'), false);
 });
 
+test('save loader rejects stale, mismatched, incomplete, and corrupted records', () => {
+  const storage = createMemoryStorage();
+  const state = createInitialGameState();
+  const key = 'baycrest_chronicles_slot_v2_slot_1';
+  const valid = saveToSlot(storage, 'slot_1', state, 'Manual Save');
+  assert.ok(valid);
+
+  storage.setItem(key, JSON.stringify({ ...valid, version: 1 }));
+  assert.equal(loadFromSlot(storage, 'slot_1'), null);
+
+  storage.setItem(key, JSON.stringify({ ...valid, slotId: 'slot_2' }));
+  assert.equal(loadFromSlot(storage, 'slot_1'), null);
+
+  storage.setItem(key, JSON.stringify({ ...valid, state: { ...state, quests: undefined } }));
+  assert.equal(loadFromSlot(storage, 'slot_1'), null);
+
+  storage.setItem(key, '{invalid json');
+  assert.equal(loadFromSlot(storage, 'slot_1'), null);
+});
+
+test('save writer reports unavailable and quota-failing storage', () => {
+  const state = createInitialGameState();
+  const unavailable: StorageAdapter = {
+    getItem: () => null,
+    setItem: () => { throw new Error('quota exceeded'); },
+    removeItem: () => undefined,
+  };
+  assert.equal(saveToSlot(null, 'autosave', state, 'Test'), null);
+  assert.equal(saveToSlot(unavailable, 'autosave', state, 'Test'), null);
+});
+
 test('location event indicator includes open/closed hours and world events', () => {
   const state = createInitialGameState();
   const bankMorning = getLocationEventIndicator('bank', state);
@@ -215,6 +248,26 @@ test('location event indicator includes open/closed hours and world events', () 
   const nightState = advanceTimeState(state, 3);
   const bankNight = getLocationEventIndicator('bank', nightState);
   assert.equal(bankNight.isOpen, false);
+});
+
+test('Night blocks repeatable time-advancing rewards but preserves open locations', () => {
+  const park = createInitialGameState();
+  const nightAtPark = {
+    ...park,
+    currentScreen: 'scene' as const,
+    currentLocation: 'park' as const,
+    timeOfDay: 'night' as const,
+  };
+
+  assert.equal(getVisibleHotspots('park', nightAtPark).some((hotspot) => hotspot.id === 'park_bench'), true);
+  assert.equal(canApplyChoiceEffect(nightAtPark, {
+    energyDelta: 15,
+    intellectDelta: 1,
+    xpDelta: 8,
+    advanceTimeSteps: 1,
+  }).allowed, false);
+  assert.equal(canApplyChoiceEffect(nightAtPark, { restUntilMorning: true }).allowed, true);
+  assert.equal(canApplyChoiceEffect({ ...nightAtPark, timeOfDay: 'evening' }, { advanceTimeSteps: 1 }).allowed, true);
 });
 
 test('game guide preserves all 13 required navigation items and evaluates trackers', () => {

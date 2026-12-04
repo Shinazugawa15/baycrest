@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useModalFocus } from './useModalFocus';
 import {
   Backpack,
   BookOpen,
@@ -91,6 +92,7 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
   onBuyOrUpgradeBusiness,
   onResetGame,
 }) => {
+  const dialogRef = useModalFocus<HTMLDivElement>();
   const [tab, setTab] = useState<PhoneAppTab>(initialTab);
   const [pendingOverwriteSlot, setPendingOverwriteSlot] = useState<SaveSlotId | null>(
     null
@@ -113,6 +115,7 @@ export const SmartphoneModal: React.FC<SmartphoneModalProps> = ({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label="Baycrest Smartphone"

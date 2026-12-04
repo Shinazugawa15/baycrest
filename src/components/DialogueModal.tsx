@@ -15,6 +15,7 @@ import {
 } from '../game/engine';
 import { DialogueChoice, DialogueNode, GameState, WeatherType } from '../game/types';
 import { LOCATIONS, WEATHER_META } from '../game/worldData';
+import { useModalFocus } from './useModalFocus';
 
 function getDialogueWeatherIcon(weather: WeatherType) {
   switch (weather) {
@@ -42,6 +43,7 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
   onSelectChoice,
   onClose,
 }) => {
+  const dialogRef = useModalFocus<HTMLDivElement>();
   const isEntryGreeting =
     Boolean(node.speakerNpcId) && node.id.endsWith('_start');
   const greetingContext =
@@ -59,6 +61,7 @@ export const DialogueModal: React.FC<DialogueModalProps> = ({
 
   return (
     <div
+      ref={dialogRef}
       role="dialog"
       aria-modal="true"
       aria-label={`Interaction with ${node.speakerName}`}

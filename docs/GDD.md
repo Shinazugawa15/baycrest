@@ -1,6 +1,6 @@
 # Baycrest Chronicles — Game Design Document
 
-**Version:** 0.1 · **Updated:** 2026-12-04 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
+**Version:** 0.9 · **Updated:** 2026-12-04 · [Features](#feature-index) · [Decisions](#decisions) · [Change log](#change-log)
 
 ## Summary
 
@@ -13,6 +13,8 @@ Baycrest Chronicles is a story-driven visual novel and city-life simulation abou
 | Platforms and input | Mobile-targeted Android in landscape; PC is the main development and test environment; Windows desktop via Electron; web development build via Vite. Touch or mouse selects map locations, characters, and scene objects. Enter begins from the title screen. |
 | Session | [ASSUMPTION] Short visits can cover a few interactions; longer play spans multiple in-game days. There is no session timer. |
 | Engine | React + TypeScript + Vite; Capacitor Android wrapper; Electron desktop wrapper. |
+| Languages | TypeScript for game logic and UI; CSS for styling; Java for the Android entry point; JavaScript/CommonJS for the Electron wrapper. |
+| Android build tools | This pipeline reuses the React/TypeScript game on Android without rewriting gameplay as native code: Vite creates the web build, Capacitor 8 places it in the Android app, and Gradle Wrapper 8.14.3 compiles that app into a debug APK with `gradlew.bat assembleDebug`. Android SDK and JDK provide the Android build tools. |
 | Scope | Existing playable prototype/MVP foundation. Release scope and deadline are undecided. |
 | References | Visual novel dialogue presentation and story-driven RPG city exploration are the style targets; no specific reference game has been selected. |
 
@@ -32,7 +34,7 @@ Choose a district or scene hotspot → meet a character / do an activity → cho
 
 - **Seconds:** Tap/click a location, NPC, or hotspot; read a compact dialogue scene; choose an available response or close the interaction.
 - **Minutes:** Balance time and energy across daily activities, advance quests, improve relationships, and unlock the three gated locations.
-- **Session and between sessions:** Sleep advances the day, restores energy, resets daily talk flags, rolls weather and a world event, and pays passive business income. Autosave and three manual slots let the player resume later.
+- **Session and between sessions:** Sleep advances the day, restores energy, resets daily talk flags, selects new weather, advances the five-event daily rotation, and pays passive business income. Autosave and three manual slots let the player resume later.
 - **Progress target:** The current completion score weights unlocked locations at 30%, completed quests at 40%, and owned business levels at 30%. It is a progress target, not a narrative ending.
 
 ## Story and setting
@@ -40,6 +42,20 @@ Choose a district or scene hotspot → meet a character / do an activity → cho
 The player grew up near Baycrest's shipping harbor, worked night shifts, and arrives in the city with a small studio lease, an old laptop, and $45. A prologue introduces the goal of building a place in the city and asks the player to choose a starting motivation: creative media, hospitality/community, or venture building. The choice grants a small stat/resource boost and gives one local a personal memory of the introduction.
 
 Baycrest is a coastal city of local cafes, parks, retail, finance, fitness, hospitality, media, and waterfront nightlife. Its story tension is between outside development and locally rooted businesses. The player's route is to earn credibility, connect neighborhood operators, and grow from newcomer toward a self-made city builder.
+
+### Lore and main character
+
+#### Why the city is called Baycrest
+
+Baycrest takes its name from the land that shaped it: a sheltered bay beneath a high coastal ridge. Harbor pilots used the ridge's crest as a landmark when approaching the docks. The small harbor settlement became known as Bay Crest on early maps; as the port grew into a city, the two words joined into **Baycrest**. The name still reflects the city's two sides: the working waterfront below and the ambitions rising above it.
+
+#### Alex Reyes's origin
+
+Alex grew up three blocks behind the shipping cranes, in a working family whose parents took double shifts to keep the household afloat. From the apartment window, Alex sketched the harbor, the ridge above the bay, and the distant Skyline Tower in a weathered notebook. Alex saw the city as something its neighborhoods could build together, even while the skyline made that future feel far away.
+
+As a young adult, Alex worked night shifts making freelance layouts and washing dishes. Those jobs paid the deposit on a small Westside studio, but left only an old laptop and $45 after rent and utilities. Alex arrives without family money, business contacts, or a safety net, carrying the notebook and a practical skill for telling stories through design.
+
+The turning point comes at Harbor Roast. Maya is assembling a photo essay about Baycrest's independent businesses while Apex Media director Victoria reviews layouts nearby. Alex sees a way to connect local stories with the city's media network. At the same time, outside developers are eyeing the South Pier, and civic mentor Arthur makes clear that influence must be earned through trust. Alex's goal becomes more than personal success: build relationships and ventures that let local people share in Baycrest's future. The prologue lets the player choose whether Alex begins through creative media, hospitality and community, or venture building. The current game addresses Alex as “you”; the canon name is not yet displayed in gameplay.
 
 ### Character roster
 
@@ -51,6 +67,15 @@ Baycrest is a coastal city of local cafes, parks, retail, finance, fitness, hosp
 | Chloe Mercer | Indie curator and vinyl shop owner | Playful music obsessive; leads the Boardwalk Records revival. |
 | Arthur Pendelton | First Baycrest Bank branch manager | Measured civic mentor; connects trust and reputation to local grants. |
 | Chef Marco Bellini | Bistro Sol chef-owner | Passionate hospitality operator; connects local sourcing and community ties. |
+
+### Character art
+
+These are the in-game character sprites, included here as visual references for the cast.
+
+| | | |
+|---|---|---|
+| <img src="../src/assets/images/characters/portrait_maya_1795523131360.png" width="120" alt="Maya Lin character sprite"><br><strong>Maya Lin</strong><br>Harbor Roast barista and photographer | <img src="../src/assets/images/characters/portrait_leo_1795523131572.png" width="120" alt="Coach Leo Vance character sprite"><br><strong>Coach Leo Vance</strong><br>Ironworks Gym founder | <img src="../src/assets/images/characters/portrait_victoria_1795523132035.png" width="120" alt="Victoria Sterling character sprite"><br><strong>Victoria Sterling</strong><br>Apex Media creative director |
+| <img src="../src/assets/images/characters/portrait_chloe_1795523133080.png" width="120" alt="Chloe Mercer character sprite"><br><strong>Chloe Mercer</strong><br>Indie curator and vinyl shop owner | <img src="../src/assets/images/characters/portrait_arthur_1795523057176.png" width="120" alt="Arthur Pendelton character sprite"><br><strong>Arthur Pendelton</strong><br>Baycrest Bank branch manager | <img src="../src/assets/images/characters/portrait_marco_1795523133503.png" width="120" alt="Chef Marco Bellini character sprite"><br><strong>Chef Marco Bellini</strong><br>Bistro Sol chef-owner |
 
 ## Screens and flow
 
@@ -77,9 +102,9 @@ Baycrest is a coastal city of local cafes, parks, retail, finance, fitness, hosp
 | City exploration and day cycle | implemented | MVP | Visit ten locations, meet NPCs on schedules, and progress through four daily periods and changing weather. | [design](features/city-exploration/design.md) |
 | Dialogue and relationships | implemented | MVP | Branching choices react to stats, flags, inventory, and trust; conversations record relationship changes and memories. | [design](features/dialogue-relationships/design.md) |
 | Venture progression | implemented | MVP | Complete five local quests, grow player stats, unlock districts, and acquire or upgrade five businesses. | [design](features/venture-progression/design.md) |
-| Visual novel presentation | implemented | MVP | Render character-only transparent sprites over scenes and place the dialogue interface above them. | — |
-| Save/load and return flow | implemented | MVP | Keep autosave and three manual save slots; let players continue, load, and return to title. | — |
-| Mobile and desktop packaging | implemented | MVP | Develop/test on PC; package Android landscape builds and Windows desktop builds. | — |
+| Visual novel presentation | implemented | MVP | Render character-only transparent sprites over scenes and place the dialogue interface above them. | [design](features/visual-novel-presentation/design.md) |
+| Save/load and return flow | implemented | MVP | Keep autosave and three manual save slots; let players continue, load, and return to title. | [design](features/save-load-return-flow/design.md) |
+| Mobile and desktop packaging | implemented | MVP | Develop/test on PC; package Android landscape builds and Windows desktop builds. | [design](features/mobile-desktop-packaging/design.md) |
 
 ## Milestones
 
@@ -94,6 +119,8 @@ Baycrest is a coastal city of local cafes, parks, retail, finance, fitness, hosp
 | D-002 | 2026-12-04 | Android gameplay is landscape-oriented. | Adaptive portrait/landscape orientation. | User requirement: the game should stay landscape on phones. | Mobile and desktop packaging |
 | D-003 | 2026-12-04 | Character dialogue should fit the viewport without internal scrolling. | Scrollable dialogue panel. | User requirement: conversations should be visible without scrolling. | Dialogue and relationships |
 | D-004 | 2026-12-04 | Keep PC development/testing and Android output in the same project. | Android-only workflow. | User requirement: test on PC before exporting the Android APK. | Mobile and desktop packaging |
+| D-005 | 2026-12-04 | The protagonist's canon name is Alex Reyes. | Leave the protagonist unnamed; let the player choose a name. | User delegated the name and lore choice; a fixed name gives the story and design docs a consistent reference. | [Lore and main character](#lore-and-main-character) |
+| D-006 | 2026-12-04 | Baycrest is named for the coastal ridge above its harbor; “Bay Crest” joined into one word as the settlement grew. | Name the city after a founder or a development company. | The harbor and ridge explain the name and reflect the tension between the working waterfront and the rising skyline. | [Lore and main character](#lore-and-main-character) |
 
 ## Open questions
 
@@ -104,3 +131,11 @@ Baycrest is a coastal city of local cafes, parks, retail, finance, fitness, hosp
 ## Change log
 
 **0.1 (2026-12-04):** First GDD draft compiled from the current game code and product requirements.
+**0.2 (2026-12-04):** Added the six in-game character sprites beside the roster as visual references.
+**0.3 (2026-12-04):** Listed the programming languages used by the game and its platform wrappers.
+**0.4 (2026-12-04):** Documented the Vite, Capacitor, and Gradle Android build pipeline.
+**0.5 (2026-12-04):** Explained that the Android toolchain packages the existing web game without a separate native gameplay rewrite.
+**0.6 (2026-12-04):** Added missing feature-note links and clarified the daily event rotation.
+**0.7 (2026-12-04):** Added a dedicated Baycrest lore and protagonist section with a provisional name.
+**0.8 (2026-12-04):** Finalized Alex Reyes as the protagonist's canon name and expanded the Baycrest lore.
+**0.9 (2026-12-04):** Added Alex's detailed origin story and the in-world origin of Baycrest's name.

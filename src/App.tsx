@@ -7,7 +7,10 @@ import {
   advanceTimeState,
   applyPrologueOrigin,
   applyStateEffect,
+  canApplyChoiceEffect,
+  canSelectChoice,
   createInitialGameState,
+  isLocationOpen,
   purchaseOrUpgradeBusiness,
   returnToCityMap,
   travelToLocation,
@@ -127,6 +130,8 @@ export default function App() {
 
     return createInitialGameState();
   });
+  const gameStateRef = useRef(gameState);
+  gameStateRef.current = gameState;
 
   const [saveSlots, setSaveSlots] = useState<SaveSlotSummary[]>(() =>
     listSaveSlots(getBrowserStorage())
@@ -166,8 +171,9 @@ export default function App() {
   const performAutosave = useCallback(
     (nextState: GameState, reason: string) => {
       const storage = getBrowserStorage();
-      saveToSlot(storage, 'autosave', nextState, reason);
+      const saved = saveToSlot(storage, 'autosave', nextState, reason);
       refreshSaveMetadata();
+      return saved !== null;
     },
     [refreshSaveMetadata]
   );
@@ -195,6 +201,24 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeDialogueId, guideOpen, phoneOpen]);
+
+  useEffect(() => {
+    const persistCurrentRun = () => {
+      const current = gameStateRef.current;
+      if (current.currentScreen === 'prologue' || current.currentScreen === 'title') return;
+      const storage = getBrowserStorage();
+      saveToSlot(storage, 'autosave', current, 'App backgrounded');
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') persistCurrentRun();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', persistCurrentRun);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', persistCurrentRun);
+    };
+  }, []);
 
   const showToast = useCallback((msg: string | null) => {
     if (!msg) return;
@@ -294,35 +318,33 @@ export default function App() {
   const handleSelectOrigin = useCallback(
     (originId: PrologueOriginId) => {
       soundFx.playSuccess();
-      setGameState((prev) => {
-        const next = applyPrologueOrigin(prev, originId);
-        performAutosave(next, 'Completed Story Prologue');
-        return next;
-      });
-      showToast('Journey begun · Progress autosaved');
+      const next = applyPrologueOrigin(gameState, originId);
+      setGameState(next);
+      showToast(performAutosave(next, 'Completed Story Prologue')
+        ? 'Journey begun · Progress autosaved'
+        : 'Journey begun · Autosave failed. Use a manual save and check browser storage.');
     },
-    [performAutosave, showToast]
+    [gameState, performAutosave, showToast]
   );
 
   const handleSkipPrologue = useCallback(() => {
     soundFx.playTravel();
-    setGameState((prev) => {
-      const next: GameState = {
-        ...prev,
-        currentScreen: 'map',
-      };
-      performAutosave(next, 'Entered Baycrest');
-      return next;
-    });
-  }, [performAutosave]);
+    const next: GameState = { ...gameState, currentScreen: 'map' };
+    setGameState(next);
+    if (!performAutosave(next, 'Entered Baycrest')) {
+      showToast('Autosave failed. Check browser storage before closing the game.');
+    }
+  }, [gameState, performAutosave, showToast]);
 
   const handleSaveSlot = useCallback(
     (slotId: SaveSlotId) => {
       soundFx.playSuccess();
       const storage = getBrowserStorage();
-      saveToSlot(storage, slotId, gameState, 'Manual Save');
+      const saved = saveToSlot(storage, slotId, gameState, 'Manual Save');
       refreshSaveMetadata();
-      showToast(`Saved to ${SAVE_SLOT_LABELS[slotId]}`);
+      showToast(saved
+        ? `Saved to ${SAVE_SLOT_LABELS[slotId]}`
+        : `Could not save to ${SAVE_SLOT_LABELS[slotId]}. Check browser storage and try again.`);
     },
     [gameState, refreshSaveMetadata, showToast]
   );
@@ -368,8 +390,9 @@ export default function App() {
       }
       soundFx.playSuccess();
       setGameState(result.nextState);
-      performAutosave(result.nextState, result.message);
-      showToast(`${result.message} · Autosaved`);
+      showToast(performAutosave(result.nextState, result.message)
+        ? `${result.message} · Autosaved`
+        : `${result.message} · Autosave failed. Use a manual save.`);
     },
     [gameState, performAutosave, showToast]
   );
@@ -423,12 +446,12 @@ export default function App() {
     setCreditsOpen(false);
     setActiveDialogueId(null);
     setDialogueBanner(null);
-    setGameState((prev) => {
-      const nextState = { ...prev, currentScreen: 'title' as const };
-      performAutosave(nextState, 'Returned to title');
-      return nextState;
-    });
-  }, [performAutosave]);
+    const nextState = { ...gameState, currentScreen: 'title' as const };
+    setGameState(nextState);
+    if (!performAutosave(nextState, 'Returned to title')) {
+      showToast('Autosave failed. Use a manual save before leaving the game.');
+    }
+  }, [gameState, performAutosave, showToast]);
 
   const handleAdvanceTime = useCallback(() => {
     if (timeAdvanceLock.current) return;
@@ -514,13 +537,40 @@ export default function App() {
 
   const handleInteractObject = useCallback(
     (hotspot: SceneObjectHotspot) => {
+      if (
+        gameState.currentScreen !== 'scene' ||
+        !isLocationOpen(gameState.currentLocation, gameState.timeOfDay)
+      ) {
+        showToast('This location is closed right now. Come back during its opening hours.');
+        return;
+      }
       openDialogueNode(hotspot.dialogueStartNodeId);
     },
-    [openDialogueNode]
+    [gameState.currentLocation, gameState.currentScreen, gameState.timeOfDay, openDialogueNode, showToast]
   );
 
   const handleSelectChoice = useCallback(
     (choice: DialogueChoice) => {
+      const activeNode = activeDialogueId ? DIALOGUE_NODES[activeDialogueId] : undefined;
+      if (
+        activeNode?.id.startsWith('obj_') &&
+        !isLocationOpen(gameState.currentLocation, gameState.timeOfDay)
+      ) {
+        setActiveDialogueId(null);
+        setDialogueBanner(null);
+        showToast('This location has closed. The activity was not completed.');
+        return;
+      }
+      const availability = canSelectChoice(gameState, choice.condition);
+      if (!availability.allowed) {
+        showToast(availability.reason ?? 'This choice is no longer available.');
+        return;
+      }
+      const effectAvailability = canApplyChoiceEffect(gameState, choice.effect);
+      if (!effectAvailability.allowed) {
+        showToast(effectAvailability.reason ?? 'This action is no longer available.');
+        return;
+      }
       const effect = choice.effect;
       if (
         effect?.unlockLocations?.length ||
@@ -553,21 +603,19 @@ export default function App() {
           ? 'Completed story milestone'
           : 'Major milestone');
 
-      setGameState((prev) => {
-        let next = applyStateEffect(prev, effect);
-        if (choice.nextNodeId && DIALOGUE_NODES[choice.nextNodeId]?.effectOnEnter) {
-          next = applyStateEffect(next, DIALOGUE_NODES[choice.nextNodeId].effectOnEnter);
-        }
-        if (shouldAutosave) {
-          performAutosave(next, autosaveReason);
-        }
-        return next;
-      });
+      let next = applyStateEffect(gameState, effect);
+      if (choice.nextNodeId && DIALOGUE_NODES[choice.nextNodeId]?.effectOnEnter) {
+        next = applyStateEffect(next, DIALOGUE_NODES[choice.nextNodeId].effectOnEnter);
+      }
+      setGameState(next);
+      const autosaved = shouldAutosave ? performAutosave(next, autosaveReason) : false;
 
       if (choice.nextNodeId && DIALOGUE_NODES[choice.nextNodeId]) {
         setDialogueBanner(
-          shouldAutosave && summary
+          shouldAutosave && autosaved && summary
             ? `${summary} · Autosaved`
+            : shouldAutosave && !autosaved
+            ? 'Autosave failed. Use a manual save and check browser storage.'
             : shouldAutosave
             ? 'Progress autosaved'
             : summary
@@ -577,8 +625,10 @@ export default function App() {
         setActiveDialogueId(null);
         setDialogueBanner(null);
         const toastMsg =
-          shouldAutosave && summary
+          shouldAutosave && autosaved && summary
             ? `${summary} · Autosaved`
+            : shouldAutosave && !autosaved
+            ? `${autosaveReason} · Autosave failed. Use a manual save.`
             : shouldAutosave
             ? `${autosaveReason} · Autosaved`
             : summary;
@@ -587,7 +637,7 @@ export default function App() {
         }
       }
     },
-    [performAutosave, showToast]
+    [activeDialogueId, gameState, performAutosave, showToast]
   );
 
   const handleToggleMute = useCallback(() => {
