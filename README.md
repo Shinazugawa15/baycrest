@@ -86,24 +86,6 @@ The Windows installer and portable build are written to `release/`.
 | `npm run android:apk` | Build the Android debug APK. |
 | `npm run dist` | Build Windows installer and portable packages. |
 
-## Push changes to GitHub
-
-Use **Git** to commit project changes and push them to the configured **GitHub** remote. Sign in with GitHub or configure an SSH key before pushing.
-
-```bash
-git add README.md
-git commit -m "Document Android build and GitHub workflow"
-git push origin main
-```
-
-For an existing checkout, teammates can get the latest changes with:
-
-```bash
-git pull origin main
-```
-
-Do not put GitHub passwords, access tokens, or private keys in this README or the repository.
-
 ## Tech stack
 
 React, TypeScript, and Vite power the game UI and web build. Capacitor packages the Android app, and Electron packages the Windows desktop app.
