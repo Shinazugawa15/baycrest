@@ -35,11 +35,11 @@ npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (normally `http://localhost:3000`). Click locations, characters, and objects to interact. Press **Enter** on the title screen to begin.
+Open the local URL printed by Vite (normally `http://localhost:3000`). In development, the page shows the game inside a mobile landscape preview so the PC layout matches the Android presentation. Click locations, characters, and objects to interact. Press **Enter** on the title screen to begin.
 
 ## Build for Android
 
-Requirements: Android SDK and JDK. Android Studio is recommended for installing and managing the SDK.
+Requirements: Node.js with npm, a JDK, and the Android SDK. Android Studio is recommended for installing and managing the SDK and for installing the APK on a connected Android device.
 
 ```bash
 npm install
@@ -51,6 +51,15 @@ This creates the **debug APK** at:
 ```text
 android/app/build/outputs/apk/debug/Baycrest.apk
 ```
+
+The mobile build uses these tools in sequence:
+
+1. **Vite** bundles the React and TypeScript game into `dist/` with `npm run build`.
+2. **Capacitor 8** copies the web build into the Android project with `cap copy android`.
+3. **Gradle Wrapper** compiles the Android project and packages the debug APK with `assembleDebug`.
+4. **Android SDK and JDK** provide the Android platform and Java build tools required by Gradle.
+
+The `npm run android:apk` script runs all three build steps for you. To refresh the Android project configuration as well as copy the web build, use `npm run android:sync`.
 
 That is the generated build path in this project; Git ignores that build output. If the file is missing, run the command above to create it again.
 
@@ -76,6 +85,24 @@ The Windows installer and portable build are written to `release/`.
 | `npm run build` | Create the web production build in `dist/`. |
 | `npm run android:apk` | Build the Android debug APK. |
 | `npm run dist` | Build Windows installer and portable packages. |
+
+## Push changes to GitHub
+
+Use **Git** to commit project changes and push them to the configured **GitHub** remote. Sign in with GitHub or configure an SSH key before pushing.
+
+```bash
+git add README.md
+git commit -m "Document Android build and GitHub workflow"
+git push origin main
+```
+
+For an existing checkout, teammates can get the latest changes with:
+
+```bash
+git pull origin main
+```
+
+Do not put GitHub passwords, access tokens, or private keys in this README or the repository.
 
 ## Tech stack
 
