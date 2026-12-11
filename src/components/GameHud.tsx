@@ -225,6 +225,17 @@ export const GameHud: React.FC<GameHudProps> = ({
 
         <button
           type="button"
+          onClick={onReturnToTitle}
+          aria-label="Back to main screen"
+          title="Back to main screen"
+          className="hidden lg:flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900 px-2 text-xs font-medium text-slate-100 transition-colors hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-amber-300 cursor-pointer shrink-0"
+        >
+          <House className="h-4 w-4 text-amber-300" aria-hidden="true" />
+          <span>Back</span>
+        </button>
+
+        <button
+          type="button"
           onClick={onOpenGuide}
           aria-label="Open Game Guide"
           title="Baycrest Encyclopedia & Guide"
